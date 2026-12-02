@@ -27,3 +27,12 @@ cargo test --manifest-path core/Cargo.toml
 ## Чем не является
 
 Ядро не является законченной игрой, Devvit-приложением или генератором бесконечных задач. Успешные модульные тесты не доказывают корректность Reddit-интеграции.
+
+## Проверка в CI
+
+Команды обязательной проверки:
+
+- `cargo fmt --manifest-path core/Cargo.toml -- --check`
+- `cargo test --manifest-path core/Cargo.toml --locked`
+
+Автоматический workflow пока не включён: подключённый GitHub OAuth не имеет разрешения `workflow` для создания файлов в `.github/workflows`. Это ограничение авторизации, а не успешная настройка CI. После выдачи разрешения команды можно перенести в GitHub Actions.
