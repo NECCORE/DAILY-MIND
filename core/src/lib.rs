@@ -99,7 +99,9 @@ pub fn parse_answer(input: &str) -> Result<i64, AnswerResult> {
         return Err(AnswerResult::InvalidFormat);
     }
 
-    normalized.parse::<i64>().map_err(|_| AnswerResult::InvalidFormat)
+    normalized
+        .parse::<i64>()
+        .map_err(|_| AnswerResult::InvalidFormat)
 }
 
 /// Validates one submitted answer against a challenge.
@@ -117,13 +119,22 @@ mod tests {
 
     #[test]
     fn catalog_is_deterministic_for_same_day_and_version() {
-        assert_eq!(challenge_for_day(0, CATALOG_VERSION), challenge_for_day(0, CATALOG_VERSION));
-        assert_eq!(challenge_for_day(1, CATALOG_VERSION).unwrap().id, ChallengeId(2));
+        assert_eq!(
+            challenge_for_day(0, CATALOG_VERSION),
+            challenge_for_day(0, CATALOG_VERSION)
+        );
+        assert_eq!(
+            challenge_for_day(1, CATALOG_VERSION).unwrap().id,
+            ChallengeId(2)
+        );
     }
 
     #[test]
     fn catalog_rotates_and_rejects_unknown_versions() {
-        assert_ne!(challenge_for_day(0, CATALOG_VERSION), challenge_for_day(1, CATALOG_VERSION));
+        assert_ne!(
+            challenge_for_day(0, CATALOG_VERSION),
+            challenge_for_day(1, CATALOG_VERSION)
+        );
         assert!(challenge_for_day(0, CATALOG_VERSION + 1).is_none());
     }
 
@@ -139,21 +150,34 @@ mod tests {
     fn rejects_ambiguous_or_decorated_numeric_input() {
         let challenge = challenge_for_day(0, CATALOG_VERSION).unwrap();
         for input in ["", " ", "+42", "42.0", "4,2", "42points", "--42"] {
-            assert_eq!(validate_answer(challenge, input), AnswerResult::InvalidFormat, "{input}");
+            assert_eq!(
+                validate_answer(challenge, input),
+                AnswerResult::InvalidFormat,
+                "{input}"
+            );
         }
     }
 
     #[test]
     fn handles_integer_boundaries_without_panicking() {
         let challenge = challenge_for_day(0, CATALOG_VERSION).unwrap();
-        assert_eq!(validate_answer(challenge, "9223372036854775808"), AnswerResult::InvalidFormat);
-        assert_eq!(validate_answer(challenge, "-9223372036854775808"), AnswerResult::Incorrect);
+        assert_eq!(
+            validate_answer(challenge, "9223372036854775808"),
+            AnswerResult::InvalidFormat
+        );
+        assert_eq!(
+            validate_answer(challenge, "-9223372036854775808"),
+            AnswerResult::Incorrect
+        );
     }
 
     #[test]
     fn every_catalog_answer_matches_its_explanation_examples() {
         for challenge in CATALOG.iter() {
-            assert_eq!(validate_answer(challenge, &challenge.expected_answer.to_string()), AnswerResult::Correct);
+            assert_eq!(
+                validate_answer(challenge, &challenge.expected_answer.to_string()),
+                AnswerResult::Correct
+            );
             assert!(!challenge.prompt.is_empty());
             assert!(!challenge.explanation.is_empty());
         }
