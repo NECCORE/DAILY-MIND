@@ -15,9 +15,11 @@ menu.post('/post-create', async (c) => {
       200
     );
   } catch (error) {
-    console.error('DAILY MIND post creation failed:', error);
+    console.error('COMMUNITY PULSE post creation failed:', error);
     return c.json<UiResponse>(
-      { showToast: 'Unable to create DAILY MIND. Check the app permissions.' },
+      {
+        showToast: 'Unable to create COMMUNITY PULSE. Check app permissions.',
+      },
       400
     );
   }

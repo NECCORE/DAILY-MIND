@@ -1,37 +1,32 @@
-# DAILY MIND — Product Specification
+# COMMUNITY PULSE — Product Specification
 
 ## Purpose
 
-DAILY MIND is a short daily intellectual game for Reddit. Each calendar day has one shared challenge that participants solve independently and can then compare through verifiable results.
+COMMUNITY PULSE (_"Tap together. Charge the daily core."_) is a daily cooperative arcade game built for Reddit Interactive Posts. Each UTC day gives a subreddit one shared Pulse Core to charge together through up to 30 server-verified taps per participant.
 
 ## Core game loop
 
-1. A player opens the daily Reddit game post.
-2. The challenge is shown without its hidden answer.
-3. The player enters an answer and submits an attempt.
-4. The system validates the answer using the challenge's canonical rule.
-5. The player receives the result and can share it.
-6. The solution explanation becomes available after the challenge is completed.
+1. A moderator publishes a daily **COMMUNITY PULSE** post (or a user opens today's post).
+2. The inline feed card (`splash.html`) displays the pinned UTC date's core theme, mission, and live charge preview when available.
+3. Opening expanded mode (`game.html`) reveals the shared Pulse Core, remaining personal taps (`0–30`), personal Spark score and badge, community charge progress, next milestone, and top-10 daily Spark leaderboard.
+4. Tapping the Pulse Core dispatches an idempotent `POST /api/tap` request with a UUID v4 `requestId`.
+5. The server validates identity, subreddit, pinned date, version, and remaining daily taps, then atomically increments community charge by `1`, increments player taps/Spark by `1`, and updates the daily leaderboard.
+6. Crossing `25%`, `50%`, `75%`, and `100%` unlocks shared non-monetary community badges (`First Spark`, `Halfway Surge`, `Critical Mass`, `Core Charged`) with celebration feedback.
+7. Once a player uses all 30 taps, the button enters a calm completed state while the player can still refresh and follow community progress.
 
-The target session duration is 2–5 minutes. This is a product goal, not an artificial engine constraint.
+## Spark & fairness policy
 
-## Challenge requirements
+- Spark is strictly a non-transferable, non-purchasable, non-redeemable in-game score and cosmetic progression value.
+- Spark has zero monetary value and cannot be exchanged, withdrawn, bought, sold, or transferred between users.
+- No monetization, paid boosts, ads, crypto, tokens, wallets, or external accounts exist anywhere in the product.
+- Server authority and atomic Redis `WATCH/MULTI/EXEC` transactions ensure retries, refreshes, and concurrent taps cannot bypass the 30-tap limit or inflate Spark.
 
-- Clear wording without ambiguity.
-- One verifiable answer, or an explicitly defined set of valid answers.
-- An explanation that allows the result to be checked.
-- A difficulty estimate and expected solving time.
-- No dependence on random client-side state.
-- Localization must remain separate from mathematical semantics.
+## Privacy
 
-## Fair competition
-
-Correctness and speed are separate dimensions. Correctness is validated first; time may only be used as an additional ranking criterion. The server timestamp is authoritative. Retrying a request, refreshing the page, or reopening a post must not create extra attempts or improve a result.
-
-## Product metrics
-
-The first stage measures daily game opens, started attempts, completions, answer accuracy, next-day return rate, and reports of ambiguous wording. Post views must not be represented as the number of players.
+- Only the Devvit-authenticated Reddit username, subreddit context, and post ID are processed at runtime.
+- No PII beyond Reddit usernames, no off-platform analytics, and no external APIs are used.
+- Daily Redis records automatically expire after 35 days.
 
 ## What this project is not
 
-DAILY MIND is not a Wordle clone, a random riddle collection, a gambling game, or a competition where the outcome is determined only by network speed or device performance.
+COMMUNITY PULSE is not a cryptocurrency, meme coin, blockchain app, gambling product, cash-reward scheme, ad network, or payment/checkout application. It is a free daily cooperative game inside Reddit.

@@ -1,73 +1,45 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  createDailyChallenge,
+  applyTapDecision,
+  buildPlayerSnapshot,
+  computeCommunitySnapshot,
+  computePersonalBadge,
+  createDailyCore,
   currentGameDate,
+  DAILY_TAP_LIMIT,
+  isValidGameDate,
   isValidRequestId,
-  parseAnswer,
-  publicChallenge,
-  recordAttempt,
-  validateAnswer,
+  MAX_SAFE_COUNTER,
+  normalizeIdentifier,
 } from '../src/shared/game.ts';
 
-test('daily challenge is deterministic for a date', () => {
+test('daily core is deterministic for a UTC date', () => {
   assert.deepEqual(
-    createDailyChallenge('2026-12-02'),
-    createDailyChallenge('2026-12-02')
+    createDailyCore('2026-12-03'),
+    createDailyCore('2026-12-03')
   );
 });
 
-test('daily challenge changes by date and keeps a stable versioned id', () => {
-  const first = createDailyChallenge('2026-12-02');
-  const next = createDailyChallenge('2026-12-03');
+test('daily core rotates theme and stable versioned id across UTC days', () => {
+  const first = createDailyCore('2026-12-02');
+  const next = createDailyCore('2026-12-03');
   assert.notEqual(first.id, next.id);
-  assert.match(first.id, /^dm-v1-20261202$/);
+  assert.notEqual(first.themeId, next.themeId);
+  assert.match(first.id, /^cp-v1-20261202$/);
+  assert.match(next.id, /^cp-v1-20261203$/);
 });
 
-test('public challenge never exposes the answer or explanation', () => {
-  const challenge = createDailyChallenge('2026-12-02');
-  const visible = publicChallenge(challenge);
-  assert.equal('answer' in visible, false);
-  assert.equal('explanation' in visible, false);
+test('date validation rejects malformed or impossible calendar dates', () => {
+  assert.equal(isValidGameDate('2026-12-03'), true);
+  assert.equal(isValidGameDate('2026-02-30'), false);
+  assert.equal(isValidGameDate('not-a-date'), false);
+  assert.throws(() => createDailyCore('2026-02-30'));
 });
 
-test('submission request IDs accept UUID v4 values only', () => {
-  assert.equal(isValidRequestId('f47ac10b-58cc-4372-a567-0e02b2c3d479'), true);
-  assert.equal(isValidRequestId('not-a-request-id'), false);
-  assert.equal(isValidRequestId('f47ac10b-58cc-1372-a567-0e02b2c3d479'), false);
-  assert.equal(isValidRequestId(null), false);
-});
-
-test('answer parser accepts exact signed integers only', () => {
-  assert.equal(parseAnswer(' 42 '), 42);
-  assert.equal(parseAnswer('-7'), -7);
-  for (const invalid of [
-    '',
-    '+42',
-    '42.0',
-    '4,2',
-    '42 points',
-    '9007199254740992',
-  ]) {
-    assert.equal(parseAnswer(invalid), null, invalid);
-  }
-});
-
-test('validator distinguishes incorrect from malformed answers', () => {
-  const challenge = createDailyChallenge('2026-12-02');
-  assert.equal(validateAnswer(challenge, String(challenge.answer)), true);
-  assert.equal(validateAnswer(challenge, String(challenge.answer + 1)), false);
-  assert.equal(validateAnswer(challenge, 'not a number'), null);
-});
-
-test('date validation rejects impossible dates', () => {
-  assert.throws(() => createDailyChallenge('2026-02-30'));
-  assert.throws(() => createDailyChallenge('not-a-date'));
-});
-
-test('game date is always derived from UTC', () => {
+test('UTC game date rolls over strictly at midnight UTC', () => {
   assert.equal(
-    currentGameDate(new Date('2026-12-02T23:59:59.000Z')),
+    currentGameDate(new Date('2026-12-02T23:59:59.999Z')),
     '2026-12-02'
   );
   assert.equal(
@@ -76,46 +48,115 @@ test('game date is always derived from UTC', () => {
   );
 });
 
-test('the first 365 daily prompts are distinct and have exact integer answers', () => {
-  const start = Date.parse('2026-01-01T00:00:00.000Z');
-  const prompts = new Set<string>();
-  for (let offset = 0; offset < 365; offset += 1) {
-    const date = new Date(start + offset * 86_400_000)
-      .toISOString()
-      .slice(0, 10);
-    const challenge = createDailyChallenge(date);
-    assert.equal(Number.isSafeInteger(challenge.answer), true, date);
-    assert.equal(
-      validateAnswer(challenge, String(challenge.answer)),
-      true,
-      date
-    );
-    assert.equal(
-      prompts.has(challenge.prompt),
-      false,
-      `Repeated prompt: ${date}`
-    );
-    prompts.add(challenge.prompt);
-  }
+test('request IDs accept UUID v4 values only', () => {
+  assert.equal(isValidRequestId('f47ac10b-58cc-4372-a567-0e02b2c3d479'), true);
+  assert.equal(isValidRequestId('F47AC10B-58CC-4372-A567-0E02B2C3D479'), true);
+  assert.equal(isValidRequestId('f47ac10b-58cc-1372-a567-0e02b2c3d479'), false);
+  assert.equal(isValidRequestId('not-a-request-id'), false);
+  assert.equal(isValidRequestId(null), false);
 });
 
-test('attempt state is bounded and a solved player cannot spend more attempts', () => {
-  let progress = { attempts: 0, solved: false };
-  for (let attempt = 1; attempt <= 5; attempt += 1) {
-    const decision = recordAttempt(progress, false);
-    assert.equal(decision.kind, 'recorded');
-    if (decision.kind === 'recorded') progress = decision.progress;
+test('identifier normalization blocks Redis key injection characters', () => {
+  assert.equal(normalizeIdentifier('  TapHero_99  '), 'TapHero_99');
+  assert.equal(normalizeIdentifier('user:admin'), null);
+  assert.equal(normalizeIdentifier('bad name'), null);
+  assert.equal(normalizeIdentifier(''), null);
+  assert.equal(normalizeIdentifier('a'.repeat(65)), null);
+});
+
+test('tap decision enforces 30-tap daily limit and awards 1 Spark + 1 charge per tap', () => {
+  const core = createDailyCore('2026-12-03');
+  let player = { tapsUsed: 0, spark: 0 };
+  let charge = 0;
+
+  for (let i = 1; i <= DAILY_TAP_LIMIT; i += 1) {
+    const decision = applyTapDecision(player, charge, core);
+    assert.equal(decision.kind, 'accepted');
+    if (decision.kind === 'accepted') {
+      player = decision.nextPlayer;
+      charge = decision.nextCommunityCharge;
+      assert.equal(decision.tapsRemaining, DAILY_TAP_LIMIT - i);
+    }
   }
-  assert.deepEqual(progress, { attempts: 5, solved: false });
-  const last = recordAttempt(progress, false);
-  assert.equal(last.kind, 'recorded');
-  if (last.kind === 'recorded') progress = last.progress;
-  assert.deepEqual(progress, { attempts: 6, solved: false });
-  assert.equal(recordAttempt(progress, true).kind, 'exhausted');
-  const solved = recordAttempt({ attempts: 2, solved: false }, true);
-  assert.equal(solved.kind, 'recorded');
-  if (solved.kind === 'recorded') {
-    assert.deepEqual(solved.progress, { attempts: 3, solved: true });
-    assert.equal(recordAttempt(solved.progress, false).kind, 'already-solved');
+
+  assert.deepEqual(player, { tapsUsed: 30, spark: 30 });
+  assert.equal(charge, 30);
+  assert.equal(applyTapDecision(player, charge, core).kind, 'exhausted');
+});
+
+test('tap decision rejects negative counters and integer overflow', () => {
+  const core = createDailyCore('2026-12-03');
+  assert.equal(
+    applyTapDecision({ tapsUsed: -1, spark: 0 }, 0, core).kind,
+    'invalid-state'
+  );
+  assert.equal(
+    applyTapDecision({ tapsUsed: 0, spark: -5 }, 0, core).kind,
+    'invalid-state'
+  );
+  assert.equal(
+    applyTapDecision({ tapsUsed: 0, spark: 0 }, -1, core).kind,
+    'invalid-state'
+  );
+  assert.equal(
+    applyTapDecision({ tapsUsed: 0, spark: 0 }, MAX_SAFE_COUNTER, core).kind,
+    'overflow'
+  );
+  assert.equal(
+    applyTapDecision({ tapsUsed: 0, spark: MAX_SAFE_COUNTER }, 0, core).kind,
+    'overflow'
+  );
+});
+
+test('shared milestones unlock at 25%, 50%, 75%, 100% and track overcharge', () => {
+  const core = createDailyCore('2026-12-03');
+  const firstMilestone = core.milestones[0]!;
+  assert.equal(firstMilestone.percentage, 25);
+
+  const before = applyTapDecision(
+    { tapsUsed: 0, spark: 0 },
+    firstMilestone.threshold - 2,
+    core
+  );
+  assert.equal(before.kind, 'accepted');
+  if (before.kind === 'accepted') {
+    assert.equal(before.newlyUnlockedMilestones.length, 0);
   }
+
+  const crossing = applyTapDecision(
+    { tapsUsed: 1, spark: 1 },
+    firstMilestone.threshold - 1,
+    core
+  );
+  assert.equal(crossing.kind, 'accepted');
+  if (crossing.kind === 'accepted') {
+    assert.deepEqual(
+      crossing.newlyUnlockedMilestones.map((m) => m.percentage),
+      [25]
+    );
+  }
+
+  const supercharged = computeCommunitySnapshot(
+    core.targetCharge + 14,
+    core,
+    5
+  );
+  assert.equal(supercharged.percentage, 100);
+  assert.equal(supercharged.unlockedMilestones.length, 4);
+  assert.equal(supercharged.nextMilestone, null);
+  assert.equal(supercharged.overcharged, true);
+  assert.equal(supercharged.overchargeAmount, 14);
+});
+
+test('personal non-monetary badges and player snapshot reflect Spark progression', () => {
+  assert.equal(computePersonalBadge(0).id, 'observer');
+  assert.equal(computePersonalBadge(1).id, 'contributor');
+  assert.equal(computePersonalBadge(10).id, 'pulse-weaver');
+  assert.equal(computePersonalBadge(20).id, 'core-keeper');
+  assert.equal(computePersonalBadge(30).id, 'full-charge');
+
+  const snap = buildPlayerSnapshot('Alice', 30, 30);
+  assert.equal(snap.tapsRemaining, 0);
+  assert.equal(snap.exhausted, true);
+  assert.equal(snap.badge.title, 'Full Charge');
 });

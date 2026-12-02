@@ -1,53 +1,51 @@
-# DAILY MIND Architecture
+# COMMUNITY PULSE — Architecture
 
 ## Components
 
-### Devvit Web client
+### Devvit Web client (`src/client/`)
 
-The React interface lives in `src/client/`. The client loads the public challenge through `/api/challenge` and submits answers through `/api/submit`. The client is not authoritative and does not receive the correct answer before the game is completed.
+- `splash.tsx` (`splash.html`) renders the inline post preview card inside Reddit feeds and opens expanded mode via `requestExpandedMode`.
+- `game.tsx` (`game.html`) renders the interactive Pulse Core, tactile tap control, SVG progress ring, remaining taps, Spark/badge card, community milestones, daily leaderboard, offline/error/retry/exhausted states, and reduced-motion accessibility toggle.
+- The client never mints Spark or community charge locally; all updates come strictly from server responses.
+- Pending tap `requestId`s (UUID v4) are persisted in `sessionStorage` keyed by `core.id` so network retries or page reloads replay the exact same request ID safely.
 
-### Devvit Web server
+### Devvit Web server (`src/server/`)
 
-Hono routes live in `src/server/`. The server obtains the current participant and subreddit from the Devvit context, determines the UTC game date, regenerates the challenge, and validates the answer. Redis stores the attempt count and solved flag.
+- `src/server/index.ts` mounts `/api` and `/internal/menu` on Hono.
+- `src/server/routes/pulse.ts` implements the pure, injectable API router (`GET /api/state`, `GET /api/leaderboard`, `POST /api/tap`) and `resolveSessionFromContext`.
+- `src/server/routes/api.ts` binds Devvit's `context`, `redis`, and `reddit` to the router.
+- `src/server/core/post.ts` and `src/server/routes/menu.ts` create custom Reddit posts with `{ gameDate, gameVersion }` stored in `postData`.
 
-### Shared game logic
+### Shared domain logic (`src/shared/game.ts`)
 
-`src/shared/game.ts` contains pure functions for:
+Pure, deterministic TypeScript functions for:
 
-- Calendar-date validation and parsing.
-- Deterministic challenge generation for a date and game version.
-- Building a public challenge projection without the answer or explanation.
-- Strict integer parsing.
-- Answer validation.
+- UTC `YYYY-MM-DD` validation and calendar day calculation.
+- Deterministic daily core theme, glyph, colors, mission, target charge, and milestone threshold generation.
+- UUID v4 request ID validation and identifier sanitization (preventing Redis key injection).
+- Non-monetary personal badge tiers and community snapshot projection.
+- `applyTapDecision` enforcing the 30-tap daily cap, non-negative bounds, and `MAX_SAFE_COUNTER` overflow guard.
 
-### Rust reference core
+### Rust reference core (`core/src/lib.rs`)
 
-`core/` contains an independent Rust prototype for answer validation and deterministic challenge selection. It is not called by the Devvit runtime in the current implementation. It is a separate reference implementation, not a hidden web-app dependency. Aligning the TypeScript and Rust test vectors remains future work.
+An independent `#![forbid(unsafe_code)]` Rust crate mirroring the deterministic daily theme rotation, target charges, milestone thresholds, and 30-tap / overflow decision rules with unit tests. It is a standalone reference implementation and is not called by the Node/Devvit runtime.
 
-## Game day
+## Game day & pinned posts
 
-The game date is fixed in UTC when the Reddit post is created. A game day runs from 00:00:00 through 23:59:59 UTC. The server stores the date and game version in `postData`; subsequent visits to that post continue to use the original date, even after midnight. This makes the post independent of the viewer's time zone and reopening time.
+A UTC game day runs from `00:00:00` to `23:59:59 UTC`. When a post is created via the moderator menu, `postData.gameDate` and `postData.gameVersion` are pinned on the post. Reopening an earlier post after UTC midnight continues reading and updating that post's pinned UTC date, while new posts created after midnight start a fresh daily core.
 
-## State storage
+## Redis key layout & atomicity
 
-Redis keys are scoped by subreddit, date, and participant name. One JSON record per player and game date stores the attempt count and solved flag. Answer submissions include a UUID v4 request ID. A separate idempotency record stores the original successful response for that request. The state record and idempotency record are watched together and committed in one Redis transaction, so a retry after a lost response replays the original result rather than consuming another attempt. Both records expire after 35 days. The client keeps an uncertain pending request in session storage and reuses its ID after a page reload. The initial API response never exposes the answer or explanation. The explanation becomes available after a correct answer or after all attempts have been used.
+All keys are scoped by subreddit (lowercased), pinned UTC date, and canonicalized username (lowercased):
 
-## Invariants
+- `community-pulse:v1:<subreddit>:<date>:charge` — integer string storing shared community charge.
+- `community-pulse:v1:<subreddit>:<date>:leaderboard` — Redis Sorted Set of `usernameLower -> spark`.
+- `community-pulse:v1:<subreddit>:<date>:names` — Redis Hash of `usernameLower -> displayUsername`.
+- `community-pulse:v1:<subreddit>:<date>:player:<user>` — JSON `{ tapsUsed, spark }`.
+- `community-pulse:v1:<subreddit>:<date>:player:<user>:req:<uuid>` — idempotency record storing `{ status: 200, body }`.
 
-- The same date and game version always produce the same challenge.
-- The correct answer is not sent to the client before the game is completed.
-- The server independently generates the challenge and validates the answer.
-- Malformed input does not consume an attempt.
-- Each attempt is accounted for by the server-side Redis counter.
-- The game-day boundary is explicitly defined in UTC.
-- The UI does not contain rules that determine whether an answer is correct.
-
-## Known limitations
-
-- Idempotent retry behavior has unit-level request-ID validation and a successful production build, but real Redis concurrency and lost-response behavior still require an end-to-end playtest.
-- There is no leaderboard.
-- Full behavior still needs to be tested in a real Reddit test subreddit.
+`POST /api/tap` watches the charge key, player key, and request deduplication key together via `redis.watch(...)`, verifies idempotency and invariants, and commits all updates (player state, community charge, leaderboard sorted set, display-name hash, idempotency record, and 35-day TTLs) inside one `MULTI/EXEC` transaction with up to 20 conflict retries.
 
 ## What this architecture is not
 
-This is not a microservice platform and does not port NEC/NECMAX into the game. The Rust reference core is not yet an executable part of the Devvit application.
+This is not a microservice backend, does not use external databases or external APIs, and contains no payment, wallet, or token infrastructure.
