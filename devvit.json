@@ -12,8 +12,8 @@
   "menu": {
     "items": [
       {
-        "label": "Создать DAILY MIND",
-        "description": "Опубликовать ежедневную интеллектуальную задачу",
+        "label": "Create DAILY MIND",
+        "description": "Publish the daily intellectual challenge",
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/post-create"

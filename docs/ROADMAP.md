@@ -1,56 +1,55 @@
-# Дорожная карта DAILY MIND
+# DAILY MIND Roadmap
 
-## Этап 0. Основание — завершён
+## Stage 0. Foundation — complete
 
-- [x] Назначение и границы продукта.
-- [x] Архитектурное разделение.
-- [x] Контракт ежедневной задачи.
-- [x] Независимый Rust-прототип.
+- [x] Product purpose and boundaries.
+- [x] Architectural separation.
+- [x] Daily challenge contract.
+- [x] Independent Rust prototype.
 
-## Этап 1. Вертикальный игровой срез — реализован в исходниках
+## Stage 1. Vertical game slice — implemented in source
 
-- [x] Официальная структура Devvit Web React.
-- [x] `devvit.json` и модераторское меню создания игровой публикации.
-- [x] Игровой интерфейс внутри Reddit post entrypoint.
-- [x] Шесть семейств детерминированных задач по UTC-дате.
-- [x] Серверная проверка ответа.
-- [x] Сохранение попыток и решения в Redis.
-- [x] Объяснение после завершения.
-- [x] Unit-тесты общей логики.
-- [ ] Установка зависимостей и полноценная Devvit-сборка на Node.js 24.18+.
-- [ ] Playtest в реальном тестовом subreddit.
+- [x] Official Devvit Web React structure.
+- [x] `devvit.json` and moderator menu action for creating a game post.
+- [x] Game interface inside the Reddit post entrypoint.
+- [x] Six deterministic challenge families selected by UTC date.
+- [x] Server-side answer validation.
+- [x] Attempt and completion persistence in Redis.
+- [x] Solution explanation after completion.
+- [x] Unit tests for shared game logic.
+- [ ] Install dependencies and complete a Devvit build on Node.js 24.18+.
+- [ ] Playtest in a real test subreddit.
 
-## Этап 2. Надёжность игрового состояния
+## Stage 2. Game-state reliability
 
-- [ ] Идемпотентная обработка отправки ответа после сетевого тайм-аута.
-- [x] Защита лимита попыток и результата от гонок через Redis transaction.
-- [x] TTL временного состояния: 35 дней.
-- [ ] Проверка смены даты, обновления страницы и повторного открытия поста.
-- [ ] Проверка доступа к данным между участниками и сообществами.
+- [ ] Idempotent answer submission after network timeouts.
+- [x] Redis transaction protects attempt limits and completion state from race conditions.
+- [x] Temporary state TTL: 35 days.
+- [ ] Verify date rollover, page refresh, and post reopening.
+- [ ] Verify data isolation between participants and subreddits.
 
-## Этап 3. Конкурсное качество продукта
+## Stage 3. Product quality for competition
 
-- [ ] Редакторский аудит и расширение набора задач.
-- [ ] Таблица результатов с защитой от накрутки.
-- [ ] Статистика завершений и возвратов на следующий день.
-- [ ] Доступность и тестирование мобильного интерфейса.
-- [ ] Англоязычные материалы и видеодемонстрация, если подаётся заявка на конкурс.
+- [ ] Editorial review and expansion of the challenge catalog.
+- [ ] Results leaderboard with anti-abuse protections.
+- [ ] Completion and next-day return analytics.
+- [ ] Accessibility and mobile-interface testing.
+- [x] English-language repository and game interface.
 
-## Этап 4. Развитие после проверки спроса
+## Stage 4. Post-validation development
 
-- [ ] Дополнительные языки и категории задач.
-- [ ] Командные и коллективные режимы.
-- [ ] Редакторский инструментарий и календарь контента.
+- [ ] Additional languages and challenge categories.
+- [ ] Team and collaborative modes.
+- [ ] Editorial tools and a content calendar.
 
-## Критерий ближайшего выхода
+## Next release criterion
 
-Пользователь открывает реальную публикацию Reddit, отправляет ответ, получает серверную проверку, обновляет публикацию и видит сохранённый результат. До успешного playtest нельзя объявлять игровой продукт готовым.
+A user opens a real Reddit post, submits an answer, receives server-side validation, refreshes the post, and sees the persisted result. The game must not be declared ready before a successful playtest.
 
-## Чем не является
+## What this roadmap is not
 
-Дорожная карта не обещает одобрение или денежный приз. Локальные unit-тесты, зелёная сборка или наличие `devvit.json` не доказывают работоспособность в Reddit.
+This roadmap does not promise platform approval or a cash prize. Passing local unit tests, producing a green build, or having a `devvit.json` file does not prove that the game works inside Reddit.
 
+## Development environment constraints
 
-## Ограничения среды разработки
-
-На рабочем узле доступен Node.js 24.11.1, а актуальный Devvit quickstart требует Node.js 24.18.0 или новее. Также отсутствует локальный Devvit auth token, а доступ к npm registry завершился тайм-аутом. Поэтому сборка и playtest не объявляются пройденными.
+The previous development host had Node.js 24.11.1, while the current Devvit quickstart requires Node.js 24.18.0 or newer. A local Devvit authentication token was also unavailable, and access to the npm registry timed out. A successful build and playtest must therefore not be claimed until they are actually completed.

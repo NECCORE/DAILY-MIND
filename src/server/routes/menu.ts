@@ -5,7 +5,7 @@ import { createPost } from '../core/post';
 
 export const menu = new Hono();
 
-menu.post('/post-create', async (_c) => {
+menu.post('/post-create', async (c) => {
   try {
     const post = await createPost();
     return c.json<UiResponse>({
@@ -13,6 +13,6 @@ menu.post('/post-create', async (_c) => {
     }, 200);
   } catch (error) {
     console.error('DAILY MIND post creation failed:', error);
-    return c.json<UiResponse>({ showToast: 'Не удалось создать DAILY MIND. Проверьте права приложения.' }, 400);
+    return c.json<UiResponse>({ showToast: 'Unable to create DAILY MIND. Check the app permissions.' }, 400);
   }
 });

@@ -47,8 +47,8 @@ function parsePlayerState(raw: string | undefined): PlayerState {
 api.get('/challenge', async (c) => {
   try {
     const session = await getSession();
-    if (!session) return c.json({ error: 'Не удалось определить участника, публикацию или сообщество Reddit.' }, 401);
-    if (session.version !== GAME_VERSION) return c.json({ error: 'Эта публикация использует неподдерживаемую версию игры.' }, 409);
+    if (!session) return c.json({ error: 'Unable to identify the Reddit participant, post, or subreddit.' }, 401);
+    if (session.version !== GAME_VERSION) return c.json({ error: 'This post uses an unsupported game version.' }, 409);
 
     const challenge = createDailyChallenge(session.date);
     const playerState = parsePlayerState(await redis.get(stateKey(session)));
@@ -64,15 +64,15 @@ api.get('/challenge', async (c) => {
     });
   } catch (error) {
     console.error('DAILY MIND challenge load failed:', error);
-    return c.json({ error: 'Не удалось загрузить задачу. Попробуйте обновить публикацию.' }, 500);
+    return c.json({ error: 'Unable to load the challenge. Try refreshing the post.' }, 500);
   }
 });
 
 api.post('/submit', async (c) => {
   try {
     const session = await getSession();
-    if (!session) return c.json({ error: 'Не удалось определить участника, публикацию или сообщество Reddit.' }, 401);
-    if (session.version !== GAME_VERSION) return c.json({ error: 'Эта публикация использует неподдерживаемую версию игры.' }, 409);
+    if (!session) return c.json({ error: 'Unable to identify the Reddit participant, post, or subreddit.' }, 401);
+    if (session.version !== GAME_VERSION) return c.json({ error: 'This post uses an unsupported game version.' }, 409);
 
     let payload: { answer?: unknown };
     try {
@@ -84,7 +84,7 @@ api.post('/submit', async (c) => {
     const challenge = createDailyChallenge(session.date);
     const validation = validateAnswer(challenge, payload.answer);
     if (validation === null) {
-      return c.json({ error: 'Введите целое число без дополнительных символов.' }, 400);
+      return c.json({ error: 'Enter an integer without any additional characters.' }, 400);
     }
 
     const key = stateKey(session);
@@ -99,7 +99,7 @@ api.post('/submit', async (c) => {
         }
         if (decision.kind === 'exhausted') {
           await transaction.unwatch();
-          return c.json({ error: 'Попытки на сегодня закончились.', attempts: MAX_ATTEMPTS, attemptsRemaining: 0, solved: false, explanation: challenge.explanation }, 429);
+          return c.json({ error: 'You have used all attempts for today.', attempts: MAX_ATTEMPTS, attemptsRemaining: 0, solved: false, explanation: challenge.explanation }, 429);
         }
 
         const next: PlayerState = decision.progress;
@@ -114,18 +114,18 @@ api.post('/submit', async (c) => {
           solved: decision.progress.solved,
           attempts: next.attempts,
           attemptsRemaining: MAX_ATTEMPTS - next.attempts,
-          message: decision.correct ? undefined : next.attempts >= MAX_ATTEMPTS ? 'Попытки на сегодня закончились.' : 'Пока неверно. Проверьте вычисления и попробуйте ещё раз.',
+          message: decision.correct ? undefined : next.attempts >= MAX_ATTEMPTS ? 'You have used all attempts for today.' : 'Not quite. Check your calculations and try again.',
           explanation: decision.correct || next.attempts >= MAX_ATTEMPTS ? challenge.explanation : undefined,
         });
       } catch (error) {
-        try { await transaction.unwatch(); } catch { /* Transaction may already be closed. */ }
+        try { await transaction.unwatch(); } catch { /* The transaction may already be closed. */ }
         throw error;
       }
     }
 
-    return c.json({ error: 'Состояние игры изменилось одновременно с вашим запросом. Отправьте ответ ещё раз.' }, 409);
+    return c.json({ error: 'The game state changed during your request. Please submit your answer again.' }, 409);
   } catch (error) {
     console.error('DAILY MIND answer submission failed:', error);
-    return c.json({ error: 'Не удалось сохранить ответ. Попробуйте ещё раз.' }, 500);
+    return c.json({ error: 'Unable to save your answer. Please try again.' }, 500);
   }
 });

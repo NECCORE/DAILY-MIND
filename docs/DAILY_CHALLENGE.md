@@ -1,42 +1,43 @@
-# Контракт ежедневной задачи
+# Daily Challenge Contract
 
-## Требование
+## Requirement
 
-Задача дня должна быть решаема по опубликованному условию и проверяема машиной по формальному правилу.
+A daily challenge must be solvable from its published prompt and machine-verifiable under a formal rule.
 
-## Каноническая запись
+## Canonical challenge record
 
-Каждая задача обязана задавать:
-1. устойчивый ID;
-2. дату игрового дня и версию каталога;
-3. условие;
-4. тип ответа и допустимый формат;
-5. правило нормализации;
-6. правило проверки;
-7. объяснение решения;
-8. уровень сложности;
-9. тесты: минимум один положительный и несколько отрицательных.
+Every challenge must define:
 
-## Нормализация
+1. A stable ID.
+2. The game date and catalog version.
+3. The prompt.
+4. The answer type and accepted input format.
+5. The normalization rule.
+6. The validation rule.
+7. The solution explanation.
+8. The difficulty level.
+9. Tests: at least one positive case and several negative cases.
 
-Нормализация должна быть специфична для типа ответа. Нельзя незаметно удалять значимые символы, менять порядок элементов или приводить числа к приближённым значениям. Любая допустимая эквивалентность должна быть частью опубликованного правила.
+## Normalization
 
-## Пример контрольной задачи
+Normalization must be specific to the answer type. Significant characters must not be silently removed, element order must not be changed, and numbers must not be converted to approximate values. Any accepted equivalence must be part of the published rule.
 
-Условие: найдите следующее число в последовательности 2, 6, 12, 20, 30, ? при явно заданном правиле: разности образуют последовательность 4, 6, 8, 10, ...
+## Reference challenge
 
-Ответ: 42.
+Prompt: Find the next number in the sequence 2, 6, 12, 20, 30, ? under the explicitly stated rule that the differences form the sequence 4, 6, 8, 10, ...
 
-Проверка: точное целочисленное равенство после удаления внешних пробелов. Это пример для тестов, а не генератор неоднозначных головоломок: правило прямо дано в условии.
+Answer: 42.
 
-## Критерии допуска в каталог
+Validation: exact integer equality after trimming surrounding whitespace. This is a test fixture, not a generator for ambiguous puzzles: the rule is stated explicitly in the prompt.
 
-- независимый рецензент может вывести ответ из условия;
-- не существует второго ответа при заявленных правилах;
-- формальная проверка соответствует объяснению;
-- тесты охватывают границы и некорректный ввод;
-- локализация не меняет математический смысл.
+## Catalog admission criteria
 
-## Чем не является
+- An independent reviewer can derive the answer from the prompt.
+- There is no second answer under the stated rules.
+- Formal validation matches the explanation.
+- Tests cover boundaries and malformed input.
+- Localization does not change mathematical meaning.
 
-Контракт не разрешает угадывать «авторский замысел», принимать приблизительные ответы без явного правила или полагаться только на ответ, присланный клиентом.
+## What this contract is not
+
+This contract does not permit guessing the author's intent, accepting approximate answers without an explicit rule, or relying only on an answer supplied by the client.

@@ -1,52 +1,53 @@
-# Архитектура DAILY MIND
+# DAILY MIND Architecture
 
-## Компоненты
+## Components
 
-### Клиент Devvit Web
+### Devvit Web client
 
-React-интерфейс в `src/client/`. Клиент загружает публичное условие через `/api/challenge` и отправляет ответ через `/api/submit`. Клиент не является источником истины и не получает правильный ответ до завершения игры.
+The React interface lives in `src/client/`. The client loads the public challenge through `/api/challenge` and submits answers through `/api/submit`. The client is not authoritative and does not receive the correct answer before the game is completed.
 
-### Сервер Devvit Web
+### Devvit Web server
 
-Hono-маршруты в `src/server/`. Сервер получает текущего участника и сообщество через Devvit context, вычисляет дату UTC, повторно формирует задачу и проверяет ответ. Redis хранит число попыток и признак решения.
+Hono routes live in `src/server/`. The server obtains the current participant and subreddit from the Devvit context, determines the UTC game date, regenerates the challenge, and validates the answer. Redis stores the attempt count and solved flag.
 
-### Общая игровая логика
+### Shared game logic
 
-`src/shared/game.ts` содержит чистые функции:
-- проверка и разбор календарной даты;
-- детерминированное формирование задачи для даты и версии;
-- построение публичной проекции задачи без ответа и объяснения;
-- строгий разбор целого числа;
-- проверка ответа.
+`src/shared/game.ts` contains pure functions for:
+
+- Calendar-date validation and parsing.
+- Deterministic challenge generation for a date and game version.
+- Building a public challenge projection without the answer or explanation.
+- Strict integer parsing.
+- Answer validation.
 
 ### Rust reference core
 
-`core/` содержит независимый Rust-прототип проверки и детерминированного выбора задач. В текущем срезе он не вызывается из Devvit runtime. Это отдельная контрольная реализация, а не скрытая зависимость веб-приложения. Согласование набора тестовых векторов между Rust и TypeScript остаётся отдельной задачей.
+`core/` contains an independent Rust prototype for answer validation and deterministic challenge selection. It is not called by the Devvit runtime in the current implementation. It is a separate reference implementation, not a hidden web-app dependency. Aligning the TypeScript and Rust test vectors remains future work.
 
-## Игровой день
+## Game day
 
-Игровой день определяется в момент создания публикации по UTC: с 00:00:00 до 23:59:59 UTC. Сервер записывает дату и версию в `postData`; последующие открытия этой публикации продолжают использовать исходную дату, даже после смены суток. Это исключает зависимость содержимого поста от часового пояса и времени повторного открытия.
+The game date is fixed in UTC when the Reddit post is created. A game day runs from 00:00:00 through 23:59:59 UTC. The server stores the date and game version in `postData`; subsequent visits to that post continue to use the original date, even after midnight. This makes the post independent of the viewer's time zone and reopening time.
 
-## Хранение состояния
+## State storage
 
-Ключи Redis имеют область сообщества, дату и имя участника. Сохраняются только количество попыток и признак решения одной JSON-записью на игрока и дату. Запись обновляется через Redis WATCH/MULTI/EXEC, чтобы проверка лимита и фиксация правильного ответа были атомарными. Срок хранения — 35 дней. Ответ и объяснение не передаются в начальном ответе API. Объяснение становится доступным после решения или исчерпания лимита попыток.
+Redis keys are scoped by subreddit, date, and participant name. One JSON record per player and game date stores only the attempt count and solved flag. Updates use Redis WATCH/MULTI/EXEC so that the attempt-limit check and successful completion update are atomic. Records expire after 35 days. The initial API response never exposes the answer or explanation. The explanation becomes available after a correct answer or after all attempts have been used.
 
-## Инварианты
+## Invariants
 
-- одна версия и дата дают одинаковую задачу;
-- правильный ответ не передаётся клиенту до завершения игры;
-- сервер самостоятельно вычисляет задачу и проверяет ответ;
-- некорректный формат не расходует попытку;
-- одна попытка учитывается серверным Redis-счётчиком;
-- граница игрового дня задана явно в UTC;
-- UI не содержит правил, определяющих правильность ответа.
+- The same date and game version always produce the same challenge.
+- The correct answer is not sent to the client before the game is completed.
+- The server independently generates the challenge and validates the answer.
+- Malformed input does not consume an attempt.
+- Each attempt is accounted for by the server-side Redis counter.
+- The game-day boundary is explicitly defined in UTC.
+- The UI does not contain rules that determine whether an answer is correct.
 
-## Известные ограничения
+## Known limitations
 
-- повторная отправка после сетевого тайм-аута пока не имеет отдельного idempotency key и может расходовать дополнительную попытку;
-- отсутствует таблица лидеров;
-- требуется проверка полного поведения в реальном Reddit test subreddit.
+- A separate idempotency key is not yet implemented. Retrying after a network timeout may consume an additional attempt.
+- There is no leaderboard.
+- Full behavior still needs to be tested in a real Reddit test subreddit.
 
-## Чем не является
+## What this architecture is not
 
-Архитектура не является микросервисной платформой и не переносит NEC/NECMAX в игру. Rust reference core пока не является исполняемой частью Devvit-приложения.
+This is not a microservice platform and does not port NEC/NECMAX into the game. The Rust reference core is not yet an executable part of the Devvit application.

@@ -1,38 +1,38 @@
-# Игровое ядро (Rust)
+# Rust Game Core
 
-Реализован первый независимый модуль `core`.
+The first independent `core` module has been implemented.
 
-## Граница ответственности
+## Responsibility boundary
 
-Ядро получает номер игрового дня, версию каталога и текст ответа. Оно не читает системные часы, не хранит пользовательские сессии, не обращается к Reddit и не вычисляет рейтинги.
+The core receives a game-day number, catalog version, and answer text. It does not read the system clock, store user sessions, access Reddit, or calculate rankings.
 
-## Реализовано
+## Implemented
 
-- статический версионированный стартовый каталог;
-- детерминированный выбор задачи по номеру дня;
-- строгий разбор целого ответа;
-- проверка корректности без зависимости от UI;
-- тесты детерминизма, форматов и границ целых чисел.
+- Static versioned starter catalog.
+- Deterministic challenge selection by day number.
+- Strict integer-answer parsing.
+- Answer validation independent of the UI.
+- Tests for determinism, input formats, and integer boundaries.
 
-## Ограничение текущего прототипа
+## Current prototype limitation
 
-Rust-каталог из трёх задач циклически повторяется и не используется Devvit runtime. Исполняемая логика ежедневной игры находится в `src/shared/game.ts`, а серверная интеграция — в `src/server/`. Rust-модуль остаётся независимым прототипом/контрольной реализацией. Согласованные тестовые векторы TypeScript ↔ Rust ещё предстоит добавить.
+The three-challenge Rust catalog repeats cyclically and is not used by the Devvit runtime. The executable daily-game logic currently lives in `src/shared/game.ts`, while server integration lives in `src/server/`. The Rust module remains an independent prototype/reference implementation. Shared test vectors between TypeScript and Rust still need to be added.
 
-## Запуск
+## Run
 
 ```sh
 cargo test --manifest-path core/Cargo.toml
 ```
 
-## Чем не является
+## What this core is not
 
-Ядро не является законченной игрой, Devvit-приложением или генератором бесконечных задач. Успешные модульные тесты не доказывают корректность Reddit-интеграции.
+The core is not a finished game, a Devvit application, or an infinite challenge generator. Passing unit tests does not prove that the Reddit integration works.
 
-## Проверка в CI
+## CI verification
 
-Команды обязательной проверки:
+Required verification commands:
 
 - `cargo fmt --manifest-path core/Cargo.toml -- --check`
 - `cargo test --manifest-path core/Cargo.toml --locked`
 
-Автоматический workflow пока не включён: подключённый GitHub OAuth не имеет разрешения `workflow` для создания файлов в `.github/workflows`. Это ограничение авторизации, а не успешная настройка CI. После выдачи разрешения команды можно перенести в GitHub Actions.
+An automated workflow is not enabled yet: the connected GitHub OAuth integration does not have the `workflow` permission required to create files under `.github/workflows`. This is an authorization limitation, not a successful CI configuration. The commands can be moved into GitHub Actions once the required permission is granted.

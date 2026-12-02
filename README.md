@@ -1,39 +1,43 @@
 # DAILY MIND
 
-Ежедневная интеллектуальная игра для Reddit: математика, логика и поиск закономерностей.
+A daily intellectual game for Reddit, built around mathematics, logic, and pattern recognition.
 
-## Текущий продуктовый срез
+## Current product slice
 
-- настоящая структура приложения на официальном шаблоне Devvit Web React;
-- игровая публикация Reddit с отдельным экраном игры;
-- шесть семейств детерминированных задач, назначаемых по календарной дате UTC;
-- серверная проверка ответа;
-- до шести попыток на игрока в конкретном сообществе и игровой день;
-- хранение попыток и результата в Redis одной записью;
-- атомарное ограничение попыток через Redis WATCH/MULTI/EXEC;
-- автоматическое удаление временного состояния через 35 дней;
-- объяснение решения после победы или исчерпания попыток;
-- независимое Rust-ядро как проверяемый математический прототип.
+- A real Devvit Web React application based on the official starter.
+- A Reddit interactive post with a dedicated game screen.
+- Six deterministic challenge families selected by UTC calendar date.
+- Server-side answer validation.
+- Up to six attempts per player, subreddit, and game day.
+- Player attempts and completion state stored as one Redis record.
+- Atomic attempt-limit enforcement using Redis WATCH/MULTI/EXEC.
+- Automatic expiration of temporary state after 35 days.
+- Solution explanation revealed after a correct answer or after all attempts are used.
+- An independent Rust reference core for the foundational game rules.
 
-## Архитектура
+## Architecture
 
-- `src/client/` — интерфейс игры внутри публикации Reddit.
-- `src/server/` — серверные маршруты Devvit Web и доступ к Redis/Reddit.
-- `src/shared/` — детерминированная генерация задачи и проверка ответа.
-- `core/` — независимая Rust-реализация базовых правил и тесты.
-- `docs/` — продуктовые и архитектурные документы.
-- `devvit.json` — конфигурация приложения Reddit.
+- `src/client/` — game interface rendered inside a Reddit post.
+- `src/server/` — Devvit Web routes and Reddit/Redis integration.
+- `src/shared/` — deterministic challenge generation and answer validation.
+- `core/` — independent Rust reference implementation and tests.
+- `docs/` — product and architecture documentation.
+- `devvit.json` — Reddit application configuration.
 
-Игровой клиент не получает правильный ответ или объяснение до завершения попыток. При создании публикации сервер фиксирует дату UTC и версию игры в `postData`; последующие открытия этого поста не меняют задачу после полуночи.
+The game client does not receive the correct answer or explanation until the player completes the challenge. When a post is created, the server stores its UTC game date and game version in `postData`. Reopening an older post after midnight therefore does not change its challenge.
 
-## Требования к разработке
+## Language policy
 
-- Node.js 24.18.0 или новее;
-- npm;
-- Rust stable для независимого ядра;
-- Reddit Developer account и доступ к тестовому сообществу для `devvit login` и `devvit playtest`.
+English is the canonical language of the repository and the in-game interface. Source comments, documentation, moderator actions, challenge prompts, explanations, and player-facing messages must be written in English. Additional interface languages may be introduced later without changing challenge semantics or the canonical English content.
 
-## Команды
+## Development requirements
+
+- Node.js 24.18.0 or newer.
+- npm.
+- Stable Rust for the independent reference core.
+- A Reddit Developer account and access to a test subreddit for `devvit login` and `devvit playtest`.
+
+## Commands
 
 ```sh
 npm install
@@ -44,23 +48,23 @@ npm run build
 npm run dev
 ```
 
-Rust-ядро:
+Rust reference core:
 
 ```sh
 cargo test --manifest-path core/Cargo.toml --locked
 cargo fmt --manifest-path core/Cargo.toml -- --check
 ```
 
-`npm run dev` требует предварительной авторизации Devvit и запускает тестирование приложения в Reddit. Сборка локального интерфейса сама по себе не доказывает, что приложение опубликовано или установлено в сообществе.
+`npm run dev` requires Devvit authentication and launches the Reddit playtest workflow. A local frontend build alone does not prove that the application has been published or installed in a subreddit.
 
-## Ограничения текущего среза
+## Current limitations
 
-- нет рейтинга/таблицы лидеров;
-- нет статистики удержания и аналитики;
-- ежедневные задачи формируются шестью параметрическими семействами, их качество и разнообразие требуют редакторского аудита;
-- повторная отправка после сетевого тайм-аута пока не имеет отдельного idempotency key и может расходовать дополнительную попытку;
-- Devvit build/playtest ещё должен быть выполнен в среде Node.js 24.18+ с действующей авторизацией Reddit.
+- No leaderboard.
+- No retention analytics.
+- Daily challenges are currently generated from six parameterized families; their quality and variety still require editorial review.
+- A separate idempotency key is not yet implemented. Retrying a submission after a network timeout may consume an additional attempt.
+- A full Devvit build and playtest still need to run in an environment with Node.js 24.18+ and valid Reddit authentication.
 
-## Чем проект не является
+## What this project is not
 
-DAILY MIND не является исследовательским ядром NEC, азартной игрой, клоном Wordle или универсальной игровой платформой. Цель — один качественный ежедневный игровой цикл внутри Reddit.
+DAILY MIND is not the NEC research engine, a gambling game, a Wordle clone, or a general-purpose game platform. Its goal is one high-quality daily game loop inside Reddit.

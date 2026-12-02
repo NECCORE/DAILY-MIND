@@ -52,7 +52,6 @@ test('game date is always derived from UTC', () => {
   assert.equal(currentGameDate(new Date('2026-12-03T00:00:00.000Z')), '2026-12-03');
 });
 
-
 test('the first 365 daily prompts are distinct and have exact integer answers', () => {
   const start = Date.parse('2026-01-01T00:00:00.000Z');
   const prompts = new Set<string>();
@@ -61,11 +60,10 @@ test('the first 365 daily prompts are distinct and have exact integer answers', 
     const challenge = createDailyChallenge(date);
     assert.equal(Number.isSafeInteger(challenge.answer), true, date);
     assert.equal(validateAnswer(challenge, String(challenge.answer)), true, date);
-    assert.equal(prompts.has(challenge.prompt), false, `Повтор условия: ${date}`);
+    assert.equal(prompts.has(challenge.prompt), false, `Repeated prompt: ${date}`);
     prompts.add(challenge.prompt);
   }
 });
-
 
 test('attempt state is bounded and a solved player cannot spend more attempts', () => {
   let progress = { attempts: 0, solved: false };

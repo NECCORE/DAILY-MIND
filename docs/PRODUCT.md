@@ -1,37 +1,37 @@
-# DAILY MIND — описание продукта
+# DAILY MIND — Product Specification
 
-## Назначение
+## Purpose
 
-DAILY MIND — короткая ежедневная интеллектуальная игра для Reddit. В центре продукта — одна общая задача на дату, которую участники решают независимо, а затем сравнивают проверяемые результаты.
+DAILY MIND is a short daily intellectual game for Reddit. Each calendar day has one shared challenge that participants solve independently and can then compare through verifiable results.
 
-## Основной игровой цикл
+## Core game loop
 
-1. Игрок открывает игровую публикацию текущего дня.
-2. Получает условие без скрытого ответа.
-3. Вводит решение и отправляет попытку.
-4. Система проверяет ответ по каноническому правилу задачи.
-5. Игрок получает результат и может поделиться им.
-6. После закрытия дневной задачи доступно объяснение решения.
+1. A player opens the daily Reddit game post.
+2. The challenge is shown without its hidden answer.
+3. The player enters an answer and submits an attempt.
+4. The system validates the answer using the challenge's canonical rule.
+5. The player receives the result and can share it.
+6. The solution explanation becomes available after the challenge is completed.
 
-Целевая длительность одной сессии — 2–5 минут. Это продуктовая цель, а не искусственное ограничение движка.
+The target session duration is 2–5 minutes. This is a product goal, not an artificial engine constraint.
 
-## Требования к задачам
+## Challenge requirements
 
-- понятное условие без двусмысленности;
-- один проверяемый ответ либо явно определённое множество ответов;
-- объяснение, позволяющее проверить решение;
-- оценка сложности и ожидаемого времени;
-- отсутствие зависимости от случайного состояния клиента;
-- языковая локализация отдельно от математической семантики.
+- Clear wording without ambiguity.
+- One verifiable answer, or an explicitly defined set of valid answers.
+- An explanation that allows the result to be checked.
+- A difficulty estimate and expected solving time.
+- No dependence on random client-side state.
+- Localization must remain separate from mathematical semantics.
 
-## Честная конкуренция
+## Fair competition
 
-Результат разделяет правильность и скорость. Сначала проверяется корректность ответа; время может использоваться только как дополнительный критерий рейтинга. Серверный таймстамп является авторитетным. Повторная отправка, обновление страницы и повторное открытие не должны создавать дополнительные попытки или улучшать результат.
+Correctness and speed are separate dimensions. Correctness is validated first; time may only be used as an additional ranking criterion. The server timestamp is authoritative. Retrying a request, refreshing the page, or reopening a post must not create extra attempts or improve a result.
 
-## Метрики продукта
+## Product metrics
 
-На первом этапе измеряются: открытия дневной игры, начатые попытки, завершения, доля правильных ответов, повторные посещения на следующий день и жалобы на неоднозначность. Нельзя выдавать просмотры публикации за число игроков.
+The first stage measures daily game opens, started attempts, completions, answer accuracy, next-day return rate, and reports of ambiguous wording. Post views must not be represented as the number of players.
 
-## Чем не является
+## What this project is not
 
-Проект не является клоном Wordle, сборником случайных загадок, азартной игрой или соревнованием, где победа определяется только скоростью сети или мощностью устройства.
+DAILY MIND is not a Wordle clone, a random riddle collection, a gambling game, or a competition where the outcome is determined only by network speed or device performance.
