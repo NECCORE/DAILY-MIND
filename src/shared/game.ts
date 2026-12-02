@@ -20,7 +20,10 @@ function utcDayIndex(date: string): number {
     throw new Error('Date must use the YYYY-MM-DD format.');
   }
   const timestamp = Date.parse(`${date}T00:00:00.000Z`);
-  if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0, 10) !== date) {
+  if (
+    !Number.isFinite(timestamp) ||
+    new Date(timestamp).toISOString().slice(0, 10) !== date
+  ) {
     throw new Error('Invalid calendar date.');
   }
   return Math.floor(timestamp / DAY_MS);
@@ -131,8 +134,21 @@ export function publicChallenge(challenge: DailyChallenge): PublicChallenge {
   };
 }
 
+export function isValidRequestId(input: unknown): input is string {
+  return (
+    typeof input === 'string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      input
+    )
+  );
+}
+
 export function parseAnswer(input: unknown): number | null {
-  if (typeof input !== 'string' || input.trim().length === 0 || input.trim().length > 12) {
+  if (
+    typeof input !== 'string' ||
+    input.trim().length === 0 ||
+    input.trim().length > 12
+  ) {
     return null;
   }
   const value = input.trim();
@@ -141,7 +157,10 @@ export function parseAnswer(input: unknown): number | null {
   return Number.isSafeInteger(parsed) ? parsed : null;
 }
 
-export function validateAnswer(challenge: DailyChallenge, input: unknown): boolean | null {
+export function validateAnswer(
+  challenge: DailyChallenge,
+  input: unknown
+): boolean | null {
   const parsed = parseAnswer(input);
   if (parsed === null) return null;
   return parsed === challenge.answer;
@@ -158,7 +177,10 @@ export type AttemptDecision =
   | { kind: 'exhausted'; progress: PlayerProgress }
   | { kind: 'recorded'; progress: PlayerProgress; correct: boolean };
 
-export function recordAttempt(progress: PlayerProgress, correct: boolean): AttemptDecision {
+export function recordAttempt(
+  progress: PlayerProgress,
+  correct: boolean
+): AttemptDecision {
   if (progress.solved) return { kind: 'already-solved', progress };
   if (progress.attempts >= MAX_ATTEMPTS) return { kind: 'exhausted', progress };
   return {

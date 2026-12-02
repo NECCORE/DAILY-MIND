@@ -30,7 +30,7 @@ The game date is fixed in UTC when the Reddit post is created. A game day runs f
 
 ## State storage
 
-Redis keys are scoped by subreddit, date, and participant name. One JSON record per player and game date stores only the attempt count and solved flag. Updates use Redis WATCH/MULTI/EXEC so that the attempt-limit check and successful completion update are atomic. Records expire after 35 days. The initial API response never exposes the answer or explanation. The explanation becomes available after a correct answer or after all attempts have been used.
+Redis keys are scoped by subreddit, date, and participant name. One JSON record per player and game date stores the attempt count and solved flag. Answer submissions include a UUID v4 request ID. A separate idempotency record stores the original successful response for that request. The state record and idempotency record are watched together and committed in one Redis transaction, so a retry after a lost response replays the original result rather than consuming another attempt. Both records expire after 35 days. The client keeps an uncertain pending request in session storage and reuses its ID after a page reload. The initial API response never exposes the answer or explanation. The explanation becomes available after a correct answer or after all attempts have been used.
 
 ## Invariants
 
@@ -44,7 +44,7 @@ Redis keys are scoped by subreddit, date, and participant name. One JSON record 
 
 ## Known limitations
 
-- A separate idempotency key is not yet implemented. Retrying after a network timeout may consume an additional attempt.
+- Idempotent retry behavior has unit-level request-ID validation and a successful production build, but real Redis concurrency and lost-response behavior still require an end-to-end playtest.
 - There is no leaderboard.
 - Full behavior still needs to be tested in a real Reddit test subreddit.
 

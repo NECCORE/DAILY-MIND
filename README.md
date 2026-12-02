@@ -11,7 +11,9 @@ A daily intellectual game for Reddit, built around mathematics, logic, and patte
 - Up to six attempts per player, subreddit, and game day.
 - Player attempts and completion state stored as one Redis record.
 - Atomic attempt-limit enforcement using Redis WATCH/MULTI/EXEC.
-- Automatic expiration of temporary state after 35 days.
+- Idempotent answer submissions: retries reuse a request ID and replay the original result instead of consuming another attempt.
+- Pending submissions are retained in session storage so a page reload can safely retry an uncertain request.
+- Automatic expiration of player state and idempotency records after 35 days.
 - Solution explanation revealed after a correct answer or after all attempts are used.
 - An independent Rust reference core for the foundational game rules.
 
@@ -62,8 +64,8 @@ cargo fmt --manifest-path core/Cargo.toml -- --check
 - No leaderboard.
 - No retention analytics.
 - Daily challenges are currently generated from six parameterized families; their quality and variety still require editorial review.
-- A separate idempotency key is not yet implemented. Retrying a submission after a network timeout may consume an additional attempt.
-- A full Devvit build and playtest still need to run in an environment with Node.js 24.18+ and valid Reddit authentication.
+- The idempotency and retry path is implemented but still requires an end-to-end test against the real Devvit Redis service under concurrent requests.
+- A real Reddit playtest is still required to verify installation, post creation, persistence, and moderator permissions.
 
 ## What this project is not
 

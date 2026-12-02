@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   createDailyChallenge,
   currentGameDate,
+  isValidRequestId,
   parseAnswer,
   publicChallenge,
   recordAttempt,
@@ -10,7 +11,10 @@ import {
 } from '../src/shared/game.ts';
 
 test('daily challenge is deterministic for a date', () => {
-  assert.deepEqual(createDailyChallenge('2026-12-02'), createDailyChallenge('2026-12-02'));
+  assert.deepEqual(
+    createDailyChallenge('2026-12-02'),
+    createDailyChallenge('2026-12-02')
+  );
 });
 
 test('daily challenge changes by date and keeps a stable versioned id', () => {
@@ -27,10 +31,24 @@ test('public challenge never exposes the answer or explanation', () => {
   assert.equal('explanation' in visible, false);
 });
 
+test('submission request IDs accept UUID v4 values only', () => {
+  assert.equal(isValidRequestId('f47ac10b-58cc-4372-a567-0e02b2c3d479'), true);
+  assert.equal(isValidRequestId('not-a-request-id'), false);
+  assert.equal(isValidRequestId('f47ac10b-58cc-1372-a567-0e02b2c3d479'), false);
+  assert.equal(isValidRequestId(null), false);
+});
+
 test('answer parser accepts exact signed integers only', () => {
   assert.equal(parseAnswer(' 42 '), 42);
   assert.equal(parseAnswer('-7'), -7);
-  for (const invalid of ['', '+42', '42.0', '4,2', '42 points', '9007199254740992']) {
+  for (const invalid of [
+    '',
+    '+42',
+    '42.0',
+    '4,2',
+    '42 points',
+    '9007199254740992',
+  ]) {
     assert.equal(parseAnswer(invalid), null, invalid);
   }
 });
@@ -48,19 +66,35 @@ test('date validation rejects impossible dates', () => {
 });
 
 test('game date is always derived from UTC', () => {
-  assert.equal(currentGameDate(new Date('2026-12-02T23:59:59.000Z')), '2026-12-02');
-  assert.equal(currentGameDate(new Date('2026-12-03T00:00:00.000Z')), '2026-12-03');
+  assert.equal(
+    currentGameDate(new Date('2026-12-02T23:59:59.000Z')),
+    '2026-12-02'
+  );
+  assert.equal(
+    currentGameDate(new Date('2026-12-03T00:00:00.000Z')),
+    '2026-12-03'
+  );
 });
 
 test('the first 365 daily prompts are distinct and have exact integer answers', () => {
   const start = Date.parse('2026-01-01T00:00:00.000Z');
   const prompts = new Set<string>();
   for (let offset = 0; offset < 365; offset += 1) {
-    const date = new Date(start + offset * 86_400_000).toISOString().slice(0, 10);
+    const date = new Date(start + offset * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
     const challenge = createDailyChallenge(date);
     assert.equal(Number.isSafeInteger(challenge.answer), true, date);
-    assert.equal(validateAnswer(challenge, String(challenge.answer)), true, date);
-    assert.equal(prompts.has(challenge.prompt), false, `Repeated prompt: ${date}`);
+    assert.equal(
+      validateAnswer(challenge, String(challenge.answer)),
+      true,
+      date
+    );
+    assert.equal(
+      prompts.has(challenge.prompt),
+      false,
+      `Repeated prompt: ${date}`
+    );
     prompts.add(challenge.prompt);
   }
 });

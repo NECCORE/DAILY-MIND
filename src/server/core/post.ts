@@ -3,7 +3,8 @@ import { currentGameDate, GAME_VERSION } from '../../shared/game';
 
 export const createPost = async () => {
   const subredditName = context.subredditName;
-  if (!subredditName) throw new Error('Unable to identify the Reddit subreddit.');
+  if (!subredditName)
+    throw new Error('Unable to identify the Reddit subreddit.');
 
   const date = currentGameDate();
   return await reddit.submitCustomPost({
