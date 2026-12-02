@@ -78,11 +78,7 @@ pub fn milestone_threshold(target_charge: u64, percentage: u64) -> u64 {
 }
 
 /// Evaluates one tap against current player progress and community charge.
-pub fn apply_tap(
-    player: PlayerProgress,
-    community_charge: u64,
-    core: DailyCore,
-) -> TapDecision {
+pub fn apply_tap(player: PlayerProgress, community_charge: u64, core: DailyCore) -> TapDecision {
     if player.taps_used >= DAILY_TAP_LIMIT {
         return TapDecision::Exhausted;
     }
@@ -162,10 +158,7 @@ mod tests {
 
         assert_eq!(progress.taps_used, DAILY_TAP_LIMIT);
         assert_eq!(progress.spark, u64::from(DAILY_TAP_LIMIT));
-        assert_eq!(
-            apply_tap(progress, charge, core),
-            TapDecision::Exhausted
-        );
+        assert_eq!(apply_tap(progress, charge, core), TapDecision::Exhausted);
     }
 
     #[test]
