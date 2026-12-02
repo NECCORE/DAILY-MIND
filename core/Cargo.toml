@@ -1,0 +1,9 @@
+[package]
+name = "daily-mind-core"
+version = "0.1.0"
+edition = "2021"
+description = "Deterministic daily puzzle selection and answer validation for DAILY MIND"
+license = "MIT"
+
+[lib]
+path = "src/lib.rs"
