@@ -1,6 +1,6 @@
 {
   "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
-  "name": "daily-mind",
+  "name": "community-pulse",
   "post": {
     "dir": "dist/client",
     "entrypoints": {
@@ -12,8 +12,8 @@
   "menu": {
     "items": [
       {
-        "label": "Create DAILY MIND",
-        "description": "Publish the daily intellectual challenge",
+        "label": "Create COMMUNITY PULSE",
+        "description": "Publish today's cooperative Pulse Core post",
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/post-create"

@@ -3,5 +3,5 @@
 version = 4
 
 [[package]]
-name = "daily-mind-core"
+name = "community-pulse-core"
 version = "0.1.0"

@@ -1,55 +1,27 @@
-# DAILY MIND Roadmap
+# COMMUNITY PULSE Roadmap
 
-## Stage 0. Foundation — complete
+## Stage 0. Product definition & boundaries — complete
 
-- [x] Product purpose and boundaries.
-- [x] Architectural separation.
-- [x] Daily challenge contract.
-- [x] Independent Rust prototype.
+- [x] Binding product direction and non-monetary Spark policy (`docs/PRODUCT_DIRECTION.md`).
+- [x] Strictly cooperative, zero-monetization, zero-crypto scope.
 
-## Stage 1. Vertical game slice — implemented in source
+## Stage 1. Hackathon MVP vertical slice — implemented locally
 
-- [x] Official Devvit Web React structure.
-- [x] `devvit.json` and moderator menu action for creating a game post.
-- [x] Game interface inside the Reddit post entrypoint.
-- [x] Six deterministic challenge families selected by UTC date.
-- [x] Server-side answer validation.
-- [x] Attempt and completion persistence in Redis.
-- [x] Solution explanation after completion.
-- [x] Unit tests for shared game logic.
-- [ ] Install dependencies and complete a Devvit build on Node.js 24.18+.
-- [ ] Playtest in a real test subreddit.
+- [x] Devvit Web React client (`splash.tsx`, `game.tsx`, `index.css`) with mobile/desktop responsive layout and reduced-motion support.
+- [x] Deterministic daily Pulse Core rotation (`src/shared/game.ts` and Rust reference `core/src/lib.rs`).
+- [x] Server-authoritative Hono API (`/api/state`, `/api/tap`, `/api/leaderboard`) with Redis `WATCH/MULTI/EXEC` atomicity and UUID v4 idempotency.
+- [x] Subreddit + pinned UTC date + user state isolation with 35-day TTL.
+- [x] Shared `25%`, `50%`, `75%`, `100%` milestones, non-monetary badges, and daily Spark leaderboard.
+- [x] Automated unit and integration-style tests using an isolated `FakeRedis` test double.
+- [x] Hackathon submission description and under-60s demo video shot list (`docs/HACKATHON_SUBMISSION.md`).
 
-## Stage 2. Game-state reliability
+## Stage 2. Live Reddit Devvit verification — awaiting user login
 
-- [ ] Idempotent answer submission after network timeouts.
-- [x] Redis transaction protects attempt limits and completion state from race conditions.
-- [x] Temporary state TTL: 35 days.
-- [ ] Verify date rollover, page refresh, and post reopening.
-- [ ] Verify data isolation between participants and subreddits.
-
-## Stage 3. Product quality for competition
-
-- [ ] Editorial review and expansion of the challenge catalog.
-- [ ] Results leaderboard with anti-abuse protections.
-- [ ] Completion and next-day return analytics.
-- [ ] Accessibility and mobile-interface testing.
-- [x] English-language repository and game interface.
-
-## Stage 4. Post-validation development
-
-- [ ] Additional languages and challenge categories.
-- [ ] Team and collaborative modes.
-- [ ] Editorial tools and a content calendar.
-
-## Next release criterion
-
-A user opens a real Reddit post, submits an answer, receives server-side validation, refreshes the post, and sees the persisted result. The game must not be declared ready before a successful playtest.
+- [ ] Interactive `devvit login` by project maintainer.
+- [ ] `devvit upload` and `devvit playtest` in a public test subreddit (<200 members).
+- [ ] End-to-end verification of moderator post creation, refresh persistence, multi-user taps, and UTC post pinning inside live Reddit clients (desktop + mobile).
+- [ ] Record sub-60s hackathon demo video and submit before contest deadline.
 
 ## What this roadmap is not
 
-This roadmap does not promise platform approval or a cash prize. Passing local unit tests, producing a green build, or having a `devvit.json` file does not prove that the game works inside Reddit.
-
-## Development environment constraints
-
-The previous development host had Node.js 24.11.1, while the current Devvit quickstart requires Node.js 24.18.0 or newer. A local Devvit authentication token was also unavailable, and access to the npm registry timed out. A successful build and playtest must therefore not be claimed until they are actually completed.
+Passing local unit tests, integration mocks, linting, type-checking, and `vite build` does not prove live Reddit behavior until a real `devvit playtest` is executed.

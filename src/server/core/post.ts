@@ -1,15 +1,21 @@
 import { context, reddit } from '@devvit/web/server';
-import { currentGameDate, GAME_VERSION } from '../../shared/game';
+import {
+  createDailyCore,
+  currentGameDate,
+  GAME_VERSION,
+} from '../../shared/game';
 
 export const createPost = async () => {
   const subredditName = context.subredditName;
-  if (!subredditName)
+  if (!subredditName) {
     throw new Error('Unable to identify the Reddit subreddit.');
+  }
 
   const date = currentGameDate();
+  const core = createDailyCore(date);
   return await reddit.submitCustomPost({
     subredditName,
-    title: `DAILY MIND · ${date} · Daily challenge`,
+    title: `COMMUNITY PULSE · ${date} · ${core.themeName}`,
     entry: 'game',
     postData: { gameDate: date, gameVersion: GAME_VERSION },
   });

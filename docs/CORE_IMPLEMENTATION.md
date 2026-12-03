@@ -1,38 +1,24 @@
 # Rust Game Core
 
-The first independent `core` module has been implemented.
+`core/` contains an independent `#![forbid(unsafe_code)]` Rust reference implementation for **COMMUNITY PULSE**.
 
 ## Responsibility boundary
 
-The core receives a game-day number, catalog version, and answer text. It does not read the system clock, store user sessions, access Reddit, or calculate rankings.
+The Rust crate receives a UTC day index, game version, current `PlayerProgress`, and `community_charge`. It intentionally has no clock, network, Redis, or Reddit dependency.
 
-## Implemented
+## Implemented rules
 
-- Static versioned starter catalog.
-- Deterministic challenge selection by day number.
-- Strict integer-answer parsing.
-- Answer validation independent of the UI.
-- Tests for determinism, input formats, and integer boundaries.
-
-## Current prototype limitation
-
-The three-challenge Rust catalog repeats cyclically and is not used by the Devvit runtime. The executable daily-game logic currently lives in `src/shared/game.ts`, while server integration lives in `src/server/`. The Rust module remains an independent prototype/reference implementation. Shared test vectors between TypeScript and Rust still need to be added.
+- Six rotating deterministic daily core themes (`SolarDynamo`, `TidalResonance`, `VerdantCanopy`, `AuroraPrism`, `CrimsonForge`, `StarlightRelay`) and target charges (`90`, `100`, `120`).
+- Exact ceiling milestone threshold calculation at `25%`, `50%`, `75%`, and `100%`.
+- `apply_tap` enforcing the `30` daily tap limit, `+1` Spark / `+1` charge per tap, milestone unlock bitmask, and `MAX_SAFE_COUNTER` overflow guard.
+- Unit tests covering determinism, version rejection, theme rotation, 30-tap exhaustion, milestone thresholds, and overflow boundaries.
 
 ## Run
 
 ```sh
-cargo test --manifest-path core/Cargo.toml
+cargo test --manifest-path core/Cargo.toml --locked
 ```
 
 ## What this core is not
 
-The core is not a finished game, a Devvit application, or an infinite challenge generator. Passing unit tests does not prove that the Reddit integration works.
-
-## CI verification
-
-Required verification commands:
-
-- `cargo fmt --manifest-path core/Cargo.toml -- --check`
-- `cargo test --manifest-path core/Cargo.toml --locked`
-
-An automated workflow is not enabled yet: the connected GitHub OAuth integration does not have the `workflow` permission required to create files under `.github/workflows`. This is an authorization limitation, not a successful CI configuration. The commands can be moved into GitHub Actions once the required permission is granted.
+The Rust crate is a standalone reference core, not an executable dependency of the Devvit Web server runtime. Passing Rust unit tests does not verify Redis persistence or Reddit Interactive Post integration.

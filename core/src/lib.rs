@@ -1,115 +1,111 @@
-//! Deterministic, platform-independent DAILY MIND game rules.
+//! Deterministic, platform-independent COMMUNITY PULSE game rules.
 //!
 //! This crate intentionally has no clock, network, storage, or Reddit dependency.
-//! The platform adapter supplies the game date and persists attempts.
+//! The platform adapter supplies the UTC game day and persists state atomically.
 
 #![forbid(unsafe_code)]
 
-use core::fmt;
+pub const GAME_VERSION: u16 = 1;
+pub const DAILY_TAP_LIMIT: u32 = 30;
+pub const SPARK_PER_TAP: u64 = 1;
+pub const CHARGE_PER_TAP: u64 = 1;
+pub const MAX_SAFE_COUNTER: u64 = 1_000_000_000;
 
-/// Stable identifier of a challenge in a versioned catalog.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
-pub struct ChallengeId(pub u32);
-
-/// An immutable daily challenge.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct Challenge {
-    pub id: ChallengeId,
-    pub catalog_version: u16,
+pub enum CoreThemeId {
+    SolarDynamo,
+    TidalResonance,
+    VerdantCanopy,
+    AuroraPrism,
+    CrimsonForge,
+    StarlightRelay,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct DailyCore {
+    pub version: u16,
     pub game_day: u32,
-    pub prompt: &'static str,
-    pub expected_answer: i64,
-    pub explanation: &'static str,
+    pub theme: CoreThemeId,
+    pub target_charge: u64,
 }
 
-/// Result of validating a submitted answer.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum AnswerResult {
-    Correct,
-    Incorrect,
-    InvalidFormat,
+pub struct PlayerProgress {
+    pub taps_used: u32,
+    pub spark: u64,
 }
 
-impl fmt::Display for AnswerResult {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Correct => f.write_str("correct"),
-            Self::Incorrect => f.write_str("incorrect"),
-            Self::InvalidFormat => f.write_str("invalid_format"),
-        }
-    }
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TapDecision {
+    Accepted {
+        next_taps_used: u32,
+        next_spark: u64,
+        next_community_charge: u64,
+        unlocked_milestone_mask: u8,
+    },
+    Exhausted,
+    Overflow,
 }
 
-/// Small deterministic starter catalog.
-///
-/// The catalog is deliberately explicit: no ambiguous inferred pattern is used.
-/// Selection depends only on the day number and catalog version.
-pub const CATALOG_VERSION: u16 = 1;
-
-pub const CATALOG: [Challenge; 3] = [
-    Challenge {
-        id: ChallengeId(1),
-        catalog_version: CATALOG_VERSION,
-        game_day: 0,
-        prompt: "Continue the sequence using the stated rule: 2, 6, 12, 20, 30, ? The successive differences are 4, 6, 8, 10, ...",
-        expected_answer: 42,
-        explanation: "The next difference is 12, so 30 + 12 = 42.",
-    },
-    Challenge {
-        id: ChallengeId(2),
-        catalog_version: CATALOG_VERSION,
-        game_day: 1,
-        prompt: "A rectangle has a length of 9 and a width of 4. What is its perimeter?",
-        expected_answer: 26,
-        explanation: "The perimeter is 2 × (9 + 4) = 26.",
-    },
-    Challenge {
-        id: ChallengeId(3),
-        catalog_version: CATALOG_VERSION,
-        game_day: 2,
-        prompt: "Evaluate exactly: (7 × 8) − (6 × 5).",
-        expected_answer: 26,
-        explanation: "56 − 30 = 26.",
-    },
+const THEMES: [(CoreThemeId, u64); 6] = [
+    (CoreThemeId::SolarDynamo, 90),
+    (CoreThemeId::TidalResonance, 100),
+    (CoreThemeId::VerdantCanopy, 120),
+    (CoreThemeId::AuroraPrism, 90),
+    (CoreThemeId::CrimsonForge, 100),
+    (CoreThemeId::StarlightRelay, 120),
 ];
 
-/// Returns a stable challenge for a zero-based day number.
-///
-/// Catalog rotation is intentional for the prototype. Production must use a
-/// complete versioned calendar so that historic dates never change meaning.
-pub fn challenge_for_day(game_day: u32, catalog_version: u16) -> Option<&'static Challenge> {
-    if catalog_version != CATALOG_VERSION {
+/// Returns the deterministic daily core specification for a UTC day index.
+pub fn daily_core_for_day(game_day: u32, version: u16) -> Option<DailyCore> {
+    if version != GAME_VERSION {
         return None;
     }
 
-    let index = (game_day as usize) % CATALOG.len();
-    CATALOG.get(index)
+    let idx = (game_day as usize) % THEMES.len();
+    let (theme, target_charge) = THEMES[idx];
+    Some(DailyCore {
+        version,
+        game_day,
+        theme,
+        target_charge,
+    })
 }
 
-/// Parses a base-10 integer without accepting partial or decorated input.
-pub fn parse_answer(input: &str) -> Result<i64, AnswerResult> {
-    let normalized = input.trim();
-    if normalized.is_empty() || normalized.len() > 20 {
-        return Err(AnswerResult::InvalidFormat);
-    }
-
-    // Reject separators, decimals, plus signs, and all non-decimal syntax.
-    let digits = normalized.strip_prefix('-').unwrap_or(normalized);
-    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(AnswerResult::InvalidFormat);
-    }
-
-    normalized
-        .parse::<i64>()
-        .map_err(|_| AnswerResult::InvalidFormat)
+/// Computes the exact charge threshold for a milestone percentage (25, 50, 75, 100).
+pub fn milestone_threshold(target_charge: u64, percentage: u64) -> u64 {
+    (target_charge.saturating_mul(percentage)).div_ceil(100)
 }
 
-/// Validates one submitted answer against a challenge.
-pub fn validate_answer(challenge: &Challenge, input: &str) -> AnswerResult {
-    match parse_answer(input) {
-        Ok(value) if value == challenge.expected_answer => AnswerResult::Correct,
-        Ok(_) => AnswerResult::Incorrect,
-        Err(_) => AnswerResult::InvalidFormat,
+/// Evaluates one tap against current player progress and community charge.
+pub fn apply_tap(player: PlayerProgress, community_charge: u64, core: DailyCore) -> TapDecision {
+    if player.taps_used >= DAILY_TAP_LIMIT {
+        return TapDecision::Exhausted;
+    }
+
+    if community_charge > MAX_SAFE_COUNTER - CHARGE_PER_TAP
+        || player.spark > MAX_SAFE_COUNTER - SPARK_PER_TAP
+    {
+        return TapDecision::Overflow;
+    }
+
+    let next_taps_used = player.taps_used + 1;
+    let next_spark = player.spark + SPARK_PER_TAP;
+    let next_community_charge = community_charge + CHARGE_PER_TAP;
+
+    let mut unlocked_milestone_mask = 0u8;
+    for (bit, pct) in [25u64, 50, 75, 100].into_iter().enumerate() {
+        let threshold = milestone_threshold(core.target_charge, pct);
+        if community_charge < threshold && next_community_charge >= threshold {
+            unlocked_milestone_mask |= 1 << bit;
+        }
+    }
+
+    TapDecision::Accepted {
+        next_taps_used,
+        next_spark,
+        next_community_charge,
+        unlocked_milestone_mask,
     }
 }
 
@@ -118,68 +114,87 @@ mod tests {
     use super::*;
 
     #[test]
-    fn catalog_is_deterministic_for_same_day_and_version() {
-        assert_eq!(
-            challenge_for_day(0, CATALOG_VERSION),
-            challenge_for_day(0, CATALOG_VERSION)
-        );
-        assert_eq!(
-            challenge_for_day(1, CATALOG_VERSION).unwrap().id,
-            ChallengeId(2)
-        );
+    fn daily_core_is_deterministic_and_rejects_unknown_version() {
+        let day_zero = daily_core_for_day(0, GAME_VERSION).unwrap();
+        assert_eq!(day_zero, daily_core_for_day(0, GAME_VERSION).unwrap());
+        assert_eq!(day_zero.theme, CoreThemeId::SolarDynamo);
+        assert_eq!(day_zero.target_charge, 90);
+        assert!(daily_core_for_day(0, GAME_VERSION + 1).is_none());
     }
 
     #[test]
-    fn catalog_rotates_and_rejects_unknown_versions() {
-        assert_ne!(
-            challenge_for_day(0, CATALOG_VERSION),
-            challenge_for_day(1, CATALOG_VERSION)
-        );
-        assert!(challenge_for_day(0, CATALOG_VERSION + 1).is_none());
+    fn daily_core_rotates_themes_across_days() {
+        let first = daily_core_for_day(0, GAME_VERSION).unwrap();
+        let second = daily_core_for_day(1, GAME_VERSION).unwrap();
+        assert_ne!(first.theme, second.theme);
     }
 
     #[test]
-    fn validates_correct_and_incorrect_answers() {
-        let challenge = challenge_for_day(0, CATALOG_VERSION).unwrap();
-        assert_eq!(validate_answer(challenge, "42"), AnswerResult::Correct);
-        assert_eq!(validate_answer(challenge, " 42 "), AnswerResult::Correct);
-        assert_eq!(validate_answer(challenge, "41"), AnswerResult::Incorrect);
-    }
+    fn tap_limit_enforces_thirty_taps_per_day() {
+        let core = daily_core_for_day(0, GAME_VERSION).unwrap();
+        let mut progress = PlayerProgress {
+            taps_used: 0,
+            spark: 0,
+        };
+        let mut charge = 0u64;
 
-    #[test]
-    fn rejects_ambiguous_or_decorated_numeric_input() {
-        let challenge = challenge_for_day(0, CATALOG_VERSION).unwrap();
-        for input in ["", " ", "+42", "42.0", "4,2", "42points", "--42"] {
-            assert_eq!(
-                validate_answer(challenge, input),
-                AnswerResult::InvalidFormat,
-                "{input}"
-            );
+        for _ in 0..DAILY_TAP_LIMIT {
+            match apply_tap(progress, charge, core) {
+                TapDecision::Accepted {
+                    next_taps_used,
+                    next_spark,
+                    next_community_charge,
+                    ..
+                } => {
+                    progress = PlayerProgress {
+                        taps_used: next_taps_used,
+                        spark: next_spark,
+                    };
+                    charge = next_community_charge;
+                }
+                other => panic!("expected accepted tap, got {other:?}"),
+            }
         }
+
+        assert_eq!(progress.taps_used, DAILY_TAP_LIMIT);
+        assert_eq!(progress.spark, u64::from(DAILY_TAP_LIMIT));
+        assert_eq!(apply_tap(progress, charge, core), TapDecision::Exhausted);
     }
 
     #[test]
-    fn handles_integer_boundaries_without_panicking() {
-        let challenge = challenge_for_day(0, CATALOG_VERSION).unwrap();
-        assert_eq!(
-            validate_answer(challenge, "9223372036854775808"),
-            AnswerResult::InvalidFormat
+    fn milestones_unlock_at_exact_ceil_thresholds() {
+        let core = daily_core_for_day(0, GAME_VERSION).unwrap();
+        assert_eq!(milestone_threshold(90, 25), 23);
+        let decision = apply_tap(
+            PlayerProgress {
+                taps_used: 0,
+                spark: 0,
+            },
+            22,
+            core,
         );
         assert_eq!(
-            validate_answer(challenge, "-9223372036854775808"),
-            AnswerResult::Incorrect
+            decision,
+            TapDecision::Accepted {
+                next_taps_used: 1,
+                next_spark: 1,
+                next_community_charge: 23,
+                unlocked_milestone_mask: 0b0001,
+            }
         );
     }
 
     #[test]
-    fn every_catalog_answer_matches_its_explanation_examples() {
-        for challenge in CATALOG.iter() {
-            assert_eq!(
-                validate_answer(challenge, &challenge.expected_answer.to_string()),
-                AnswerResult::Correct
-            );
-            assert!(!challenge.prompt.is_empty());
-            assert!(!challenge.explanation.is_empty());
-        }
+    fn overflow_guard_prevents_exceeding_max_safe_counter() {
+        let core = daily_core_for_day(0, GAME_VERSION).unwrap();
+        let decision = apply_tap(
+            PlayerProgress {
+                taps_used: 0,
+                spark: 0,
+            },
+            MAX_SAFE_COUNTER,
+            core,
+        );
+        assert_eq!(decision, TapDecision::Overflow);
     }
 }
