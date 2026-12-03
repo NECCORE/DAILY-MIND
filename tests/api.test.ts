@@ -267,7 +267,12 @@ test('idempotency: retrying the same UUID requestId returns original result with
   const retryRes = await harness.tap(reqId);
   assert.equal(retryRes.status, 200);
   const retryBody = (await retryRes.json()) as TapResponse;
-  assert.deepEqual(retryBody, firstBody);
+  assert.equal(retryBody.replayed, true);
+  assert.equal(retryBody.requestId, reqId);
+  assert.equal(retryBody.sparkAwarded, 0);
+  assert.equal(retryBody.chargeAdded, 0);
+  assert.equal(retryBody.player.tapsUsed, 2);
+  assert.equal(retryBody.community.charge, 2);
 
   // State still reflects exactly 2 taps, never 3
   const stateRes = await harness.getState();
@@ -277,11 +282,33 @@ test('idempotency: retrying the same UUID requestId returns original result with
   assert.equal(state.community.charge, 2);
 });
 
+test('idempotency: stores a compact marker and fails closed on a malformed record', async () => {
+  const harness = createHarness();
+  const requestId = crypto.randomUUID();
+  const first = await harness.tap(requestId);
+  assert.equal(first.status, 200);
+
+  const dedupEntry = Array.from(harness.redis.strings.entries()).find(([key]) =>
+    key.includes(':req:' + requestId)
+  );
+  assert.ok(dedupEntry);
+  const [dedupKey, rawRecord] = dedupEntry;
+  const record = JSON.parse(rawRecord) as { status: number; requestId: string };
+  assert.deepEqual(record, { status: 200, requestId });
+  assert.ok(Buffer.byteLength(rawRecord) < 100);
+
+  harness.redis.strings.set(dedupKey, '{"status":200}');
+  const corruptedRetry = await harness.tap(requestId);
+  assert.equal(corruptedRetry.status, 500);
+
+  const state = (await (await harness.getState()).json()) as GameStateResponse;
+  assert.equal(state.player.tapsUsed, 1);
+  assert.equal(state.community.charge, 1);
+});
+
 test('daily limit: enforces 30 valid taps per UTC day and replays 30th tap idempotently even when exhausted', async () => {
   const harness = createHarness();
   let thirtiethId = '';
-  let thirtiethBody: TapResponse | null = null;
-
   for (let i = 1; i <= DAILY_TAP_LIMIT; i += 1) {
     const reqId = crypto.randomUUID();
     const res = await harness.tap(reqId);
@@ -291,14 +318,17 @@ test('daily limit: enforces 30 valid taps per UTC day and replays 30th tap idemp
     assert.equal(body.player.tapsRemaining, DAILY_TAP_LIMIT - i);
     if (i === DAILY_TAP_LIMIT) {
       thirtiethId = reqId;
-      thirtiethBody = body;
     }
   }
 
-  // Retrying the 30th tap must still return 200 with the original 30th result
+  // Retrying the 30th tap must replay the accepted operation without awarding again
   const retry30 = await harness.tap(thirtiethId);
   assert.equal(retry30.status, 200);
-  assert.deepEqual(await retry30.json(), thirtiethBody);
+  const replay30 = (await retry30.json()) as TapResponse;
+  assert.equal(replay30.replayed, true);
+  assert.equal(replay30.requestId, thirtiethId);
+  assert.equal(replay30.player.tapsUsed, 30);
+  assert.equal(replay30.community.charge, 30);
 
   // A 31st tap with a new UUID is rejected with 429
   const overLimit = await harness.tap(crypto.randomUUID());
@@ -535,4 +565,123 @@ test('leaderboard endpoint returns ranked contributors and current player rank',
   assert.equal(lb.entries[0]?.spark, 2);
   assert.equal(lb.entries[1]?.username, 'Alice');
   assert.equal(lb.entries[1]?.spark, 1);
+});
+
+test('adversarial probe: 60 simultaneous same-user taps respect the daily cap', async () => {
+  const harness = createHarness();
+  const responses = await Promise.all(
+    Array.from({ length: 60 }, () => harness.tap())
+  );
+  const counts = responses.reduce<Record<string, number>>((acc, response) => {
+    acc[String(response.status)] = (acc[String(response.status)] ?? 0) + 1;
+    return acc;
+  }, {});
+  const state = (await (await harness.getState()).json()) as GameStateResponse;
+  console.log(
+    'ADVERSARIAL_BURST',
+    JSON.stringify({
+      counts,
+      tapsUsed: state.player.tapsUsed,
+      charge: state.community.charge,
+    })
+  );
+  assert.equal(counts['200'], DAILY_TAP_LIMIT);
+  assert.equal(counts['429'], 60 - DAILY_TAP_LIMIT);
+  assert.equal(state.player.tapsUsed, DAILY_TAP_LIMIT);
+  assert.equal(state.community.charge, DAILY_TAP_LIMIT);
+});
+
+test('adversarial probe: concurrent replay of one request ID awards exactly once', async () => {
+  const harness = createHarness();
+  const requestId = crypto.randomUUID();
+  const responses = await Promise.all(
+    Array.from({ length: 25 }, () => harness.tap(requestId))
+  );
+  const state = (await (await harness.getState()).json()) as GameStateResponse;
+  console.log(
+    'ADVERSARIAL_REPLAY',
+    JSON.stringify({
+      statuses: responses.map((r) => r.status),
+      tapsUsed: state.player.tapsUsed,
+      charge: state.community.charge,
+    })
+  );
+  assert.equal(state.player.tapsUsed, 1);
+  assert.equal(state.community.charge, 1);
+});
+
+test('adversarial probe: CAS retry budget handles bursts up to the daily cap', async () => {
+  const results: Record<string, unknown>[] = [];
+  for (const size of [10, 20, 21, 25, 30, 40]) {
+    const harness = createHarness();
+    const responses = await Promise.all(
+      Array.from({ length: size }, () => harness.tap())
+    );
+    const state = (await (
+      await harness.getState()
+    ).json()) as GameStateResponse;
+    const counts = responses.reduce<Record<string, number>>((acc, response) => {
+      acc[String(response.status)] = (acc[String(response.status)] ?? 0) + 1;
+      return acc;
+    }, {});
+    results.push({ size, counts, tapsUsed: state.player.tapsUsed });
+  }
+  console.log('ADVERSARIAL_BURST_SWEEP', JSON.stringify(results));
+});
+
+test('adversarial probe: one simultaneous tap per distinct contributor under shared-core contention', async () => {
+  const sharedRedis = new FakeRedis();
+  const users = Array.from({ length: 30 }, (_, index) => `Member${index + 1}`);
+  const harnesses = users.map((username) =>
+    createHarness({ redis: sharedRedis, username })
+  );
+  const responses = await Promise.all(
+    harnesses.map((harness) => harness.tap())
+  );
+  const counts = responses.reduce<Record<string, number>>((acc, response) => {
+    acc[String(response.status)] = (acc[String(response.status)] ?? 0) + 1;
+    return acc;
+  }, {});
+  const state = (await (
+    await harnesses[0]!.getState()
+  ).json()) as GameStateResponse;
+  console.log(
+    'ADVERSARIAL_COMMUNITY_BURST',
+    JSON.stringify({
+      counts,
+      tapsUsed: state.player.tapsUsed,
+      charge: state.community.charge,
+      contributors: state.community.contributorsCount,
+    })
+  );
+  assert.equal(counts['200'], users.length);
+  assert.equal(state.community.charge, users.length);
+  assert.equal(state.community.contributorsCount, users.length);
+});
+
+test('adversarial probe: 100 distinct contributors remain within the retry budget', async () => {
+  const sharedRedis = new FakeRedis();
+  const harnesses = Array.from({ length: 100 }, (_, index) =>
+    createHarness({ redis: sharedRedis, username: `BurstMember${index + 1}` })
+  );
+  const responses = await Promise.all(
+    harnesses.map((harness) => harness.tap())
+  );
+  const counts = responses.reduce<Record<string, number>>((acc, response) => {
+    acc[String(response.status)] = (acc[String(response.status)] ?? 0) + 1;
+    return acc;
+  }, {});
+  const state = (await (
+    await harnesses[0]!.getState()
+  ).json()) as GameStateResponse;
+  console.log(
+    'ADVERSARIAL_100_CONTRIBUTORS',
+    JSON.stringify({
+      counts,
+      charge: state.community.charge,
+      contributors: state.community.contributorsCount,
+    })
+  );
+  assert.equal(state.community.charge, 100);
+  assert.equal(state.community.contributorsCount, 100);
 });

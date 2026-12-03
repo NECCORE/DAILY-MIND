@@ -84,10 +84,17 @@ export type ApiDependencies = {
 
 type IdempotencyRecord = {
   status: 200;
-  body: TapResponse;
+  requestId: string;
 };
 
-const MAX_TX_RETRIES = 20;
+const MAX_TX_RETRIES = 64;
+
+function transactionRetryDelayMs(requestId: string, retry: number): number {
+  const seed = Number.parseInt(requestId.slice(0, 8), 16) || 0;
+  const backoff = Math.min(40, 4 * 2 ** Math.min(retry, 4));
+  const jitter = (seed + retry * 17) % 11;
+  return backoff + jitter;
+}
 
 const FORBIDDEN_CLIENT_FIELDS = [
   'spark',
@@ -237,19 +244,18 @@ function parsePlayerProgress(raw: string | undefined): PlayerProgress | null {
 function parseIdempotencyRecord(
   raw: string | undefined
 ): IdempotencyRecord | null {
-  if (!raw) return null;
+  if (raw === undefined) return null;
   try {
     const parsed = JSON.parse(raw) as Partial<IdempotencyRecord> | null;
     if (
       !parsed ||
       typeof parsed !== 'object' ||
       parsed.status !== 200 ||
-      !parsed.body ||
-      typeof parsed.body !== 'object'
+      !isValidRequestId(parsed.requestId)
     ) {
       return null;
     }
-    return { status: 200, body: parsed.body as TapResponse };
+    return { status: 200, requestId: parsed.requestId.toLowerCase() };
   } catch {
     return null;
   }
@@ -516,12 +522,35 @@ export function createApiRouter(deps: ApiDependencies): Hono {
         const transaction = await redisClient.watch(cKey, pKey, dedupKey);
         let multiStarted = false;
         try {
-          const previous = parseIdempotencyRecord(
-            await redisClient.get(dedupKey)
-          );
-          if (previous) {
+          const rawPrevious = await redisClient.get(dedupKey);
+          if (rawPrevious !== undefined) {
+            const previous = parseIdempotencyRecord(rawPrevious);
             await safelyDiscard(transaction, multiStarted);
-            return c.json(previous.body, previous.status);
+            if (!previous || previous.requestId !== requestId) {
+              return c.json(
+                { error: 'Corrupted idempotency record detected.' },
+                500
+              );
+            }
+
+            const state = await loadState(redisClient, session, core, now);
+            if (!state) {
+              return c.json({ error: 'Corrupted game state detected.' }, 500);
+            }
+
+            const replayBody: TapResponse = {
+              accepted: true,
+              replayed: true,
+              requestId: previous.requestId,
+              sparkAwarded: 0,
+              chargeAdded: 0,
+              core: state.core,
+              player: state.player,
+              community: state.community,
+              leaderboard: state.leaderboard,
+              newlyUnlockedMilestones: [],
+            };
+            return c.json(replayBody, 200);
           }
 
           const [rawPlayer, rawCharge] = await Promise.all([
@@ -617,12 +646,20 @@ export function createApiRouter(deps: ApiDependencies): Hono {
           await transaction.expire(nKey, STATE_RETENTION_SECONDS);
           await transaction.set(
             dedupKey,
-            JSON.stringify({ status: 200, body } satisfies IdempotencyRecord)
+            JSON.stringify({
+              status: 200,
+              requestId,
+            } satisfies IdempotencyRecord)
           );
           await transaction.expire(dedupKey, STATE_RETENTION_SECONDS);
 
           const committed = await transaction.exec();
           if (committed.length !== 10) {
+            if (retry + 1 < MAX_TX_RETRIES) {
+              await new Promise<void>((resolve) =>
+                setTimeout(resolve, transactionRetryDelayMs(requestId, retry))
+              );
+            }
             continue;
           }
 

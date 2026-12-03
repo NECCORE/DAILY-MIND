@@ -42,9 +42,13 @@ All keys are scoped by subreddit (lowercased), pinned UTC date, and canonicalize
 - `community-pulse:v1:<subreddit>:<date>:leaderboard` — Redis Sorted Set of `usernameLower -> spark`.
 - `community-pulse:v1:<subreddit>:<date>:names` — Redis Hash of `usernameLower -> displayUsername`.
 - `community-pulse:v1:<subreddit>:<date>:player:<user>` — JSON `{ tapsUsed, spark }`.
-- `community-pulse:v1:<subreddit>:<date>:player:<user>:req:<uuid>` — idempotency record storing `{ status: 200, body }`.
+- `community-pulse:v1:<subreddit>:<date>:player:<user>:req:<uuid>` — compact idempotency marker storing only `{ status: 200, requestId }`; full response snapshots are not duplicated into every request key.
 
-`POST /api/tap` watches the charge key, player key, and request deduplication key together via `redis.watch(...)`, verifies idempotency and invariants, and commits all updates (player state, community charge, leaderboard sorted set, display-name hash, idempotency record, and 35-day TTLs) inside one `MULTI/EXEC` transaction with up to 20 conflict retries.
+`POST /api/tap` watches the charge key, player key, and request deduplication key together via `redis.watch(...)`, verifies idempotency and invariants, and commits all updates (player state, community charge, leaderboard sorted set, display-name hash, idempotency record, and 35-day TTLs) inside one `MULTI/EXEC` transaction with up to 64 conflict retries using bounded exponential backoff and request-specific jitter. A replay returns the current server snapshot with `replayed: true`; it never awards Spark or charge again. Malformed existing markers fail closed instead of being treated as new requests. The compact marker is retained for the same 35-day window as the related state.
+
+## Platform capacity boundary
+
+Devvit documents a finite per-installation limit for concurrently active Redis transactions and a five-second transaction execution timeout. The local adversarial harness verifies optimistic-lock conflict handling, but it does not emulate the platform-wide transaction admission limit. This must be verified in a real Devvit playtest before a public rollout.
 
 ## What this architecture is not
 
