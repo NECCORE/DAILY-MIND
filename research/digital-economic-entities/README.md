@@ -13,12 +13,13 @@ Explore whether digital economic systems can represent economic positions as exp
 - [DES-001 — Digital Economic Entities: Architecture](DES-001_DIGITAL_ECONOMIC_ENTITIES.md)
 - [DES-002 — Taxonomy of Digital Economic Positions](DES-002_DIGITAL_ECONOMIC_POSITION_TAXONOMY.md)
 - [DES-003 — Comparative Research and Prior-Art Boundary](DES-003_COMPARATIVE_RESEARCH_AND_PRIOR_ART.md)
+- [DES-004 — Ontology Mapping and Taxonomy Correction](DES-004_ONTOLOGY_MAPPING_AND_TAXONOMY_CORRECTION.md)
 
 ## Current status
 
 **Exploratory research — not formally validated and not implemented.**
 
-The initial comparative review identifies substantial overlap with existing standards and research. No novelty claim has been established.
+The initial comparative review identifies substantial overlap with existing standards and research. DES-004 corrects the flat taxonomy and requires direct comparison with REA, COFRIS, UFO, and OntoUML. No novelty claim has been established.
 
 The initial documents define hypotheses and a research programme. They do not establish novelty, legal enforceability, market demand, economic value, or expected returns.
 
