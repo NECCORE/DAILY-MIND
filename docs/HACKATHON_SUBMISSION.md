@@ -7,7 +7,7 @@
 ### Highlights
 
 - **Server-authoritative & race-safe**: Atomic Redis `WATCH/MULTI/EXEC` transactions enforce the 30-tap daily allowance and increment shared community charge without race conditions.
-- **Idempotent retries**: Every tap sends a client-generated UUID v4 `requestId` persisted in session storage; retries return the original server response without double-awarding.
+- **Idempotent retries**: Every tap sends a client-generated UUID v4 `requestId` persisted in session storage; retries never award twice; duplicate requests receive the current server snapshot with an explicit replay marker.
 - **Pinned UTC posts**: Older posts retain their pinned `gameDate` and `gameVersion` in `postData`, while new daily posts reset cleanly at `00:00 UTC`.
 - **Accessible & mobile-ready**: Built for thumb-friendly mobile and desktop viewports with keyboard support and a dedicated Reduced Motion toggle alongside `prefers-reduced-motion`.
 - **Strictly non-monetary**: No tokens, wallets, payments, purchases, ads, or cash value—Spark exists purely as an in-game cooperative score.
