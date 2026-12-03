@@ -14,6 +14,7 @@ Explore whether digital economic systems can represent economic positions as exp
 - [DES-002 — Taxonomy of Digital Economic Positions](DES-002_DIGITAL_ECONOMIC_POSITION_TAXONOMY.md)
 - [DES-003 — Comparative Research and Prior-Art Boundary](DES-003_COMPARATIVE_RESEARCH_AND_PRIOR_ART.md)
 - [DES-004 — Ontology Mapping and Taxonomy Correction](DES-004_ONTOLOGY_MAPPING_AND_TAXONOMY_CORRECTION.md)
+- [DES-005 — Worked Economic Exchange: REA/COFRIS Mapping](DES-005_WORKED_ECONOMIC_EXCHANGE_COMPARISON.md)
 
 ## Current status
 
