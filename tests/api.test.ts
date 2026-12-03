@@ -536,3 +536,91 @@ test('leaderboard endpoint returns ranked contributors and current player rank',
   assert.equal(lb.entries[1]?.username, 'Alice');
   assert.equal(lb.entries[1]?.spark, 1);
 });
+
+test('adversarial probe: high-contention burst reports retry exhaustion without exceeding the tap cap', async () => {
+  const harness = createHarness();
+  const responses = await Promise.all(
+    Array.from({ length: 60 }, () => harness.tap())
+  );
+  const counts = responses.reduce<Record<string, number>>((acc, response) => {
+    acc[String(response.status)] = (acc[String(response.status)] ?? 0) + 1;
+    return acc;
+  }, {});
+  const state = (await (await harness.getState()).json()) as GameStateResponse;
+  console.log(
+    'ADVERSARIAL_BURST',
+    JSON.stringify({
+      counts,
+      tapsUsed: state.player.tapsUsed,
+      charge: state.community.charge,
+    })
+  );
+  assert.ok(state.player.tapsUsed <= DAILY_TAP_LIMIT);
+  assert.ok(state.community.charge <= DAILY_TAP_LIMIT);
+});
+
+test('adversarial probe: concurrent replay of one request ID awards exactly once', async () => {
+  const harness = createHarness();
+  const requestId = crypto.randomUUID();
+  const responses = await Promise.all(
+    Array.from({ length: 25 }, () => harness.tap(requestId))
+  );
+  const state = (await (await harness.getState()).json()) as GameStateResponse;
+  console.log(
+    'ADVERSARIAL_REPLAY',
+    JSON.stringify({
+      statuses: responses.map((r) => r.status),
+      tapsUsed: state.player.tapsUsed,
+      charge: state.community.charge,
+    })
+  );
+  assert.equal(state.player.tapsUsed, 1);
+  assert.equal(state.community.charge, 1);
+});
+
+test('adversarial probe: burst-size sweep for CAS retry exhaustion', async () => {
+  const results: Record<string, unknown>[] = [];
+  for (const size of [10, 20, 21, 25, 30, 40]) {
+    const harness = createHarness();
+    const responses = await Promise.all(
+      Array.from({ length: size }, () => harness.tap())
+    );
+    const state = (await (
+      await harness.getState()
+    ).json()) as GameStateResponse;
+    const counts = responses.reduce<Record<string, number>>((acc, response) => {
+      acc[String(response.status)] = (acc[String(response.status)] ?? 0) + 1;
+      return acc;
+    }, {});
+    results.push({ size, counts, tapsUsed: state.player.tapsUsed });
+  }
+  console.log('ADVERSARIAL_BURST_SWEEP', JSON.stringify(results));
+});
+
+test('adversarial probe: one simultaneous tap per distinct contributor under shared-core contention', async () => {
+  const sharedRedis = new FakeRedis();
+  const users = Array.from({ length: 30 }, (_, index) => `Member${index + 1}`);
+  const harnesses = users.map((username) =>
+    createHarness({ redis: sharedRedis, username })
+  );
+  const responses = await Promise.all(
+    harnesses.map((harness) => harness.tap())
+  );
+  const counts = responses.reduce<Record<string, number>>((acc, response) => {
+    acc[String(response.status)] = (acc[String(response.status)] ?? 0) + 1;
+    return acc;
+  }, {});
+  const state = (await (
+    await harnesses[0]!.getState()
+  ).json()) as GameStateResponse;
+  console.log(
+    'ADVERSARIAL_COMMUNITY_BURST',
+    JSON.stringify({
+      counts,
+      tapsUsed: state.player.tapsUsed,
+      charge: state.community.charge,
+      contributors: state.community.contributorsCount,
+    })
+  );
+  assert.ok(state.community.charge <= users.length);
+});
